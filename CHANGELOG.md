@@ -14,6 +14,7 @@
   - FPS over the last second, frame time, 1% low, 0.1% low, average/min/max FPS.
   - CPU busy/wait, GPU busy/wait/time, GPU latency, display latency, dropped frames and animation error.
   - Present mode, display mode, graphics API, sync interval, tearing and frame type.
+  - GPU power/temperature/clock/memory and CPU utilization/clock via PresentMon's `ControlLib` providers (NVAPI/NVML/ADL/IGCL/WMI), running in the same native DLL.
   - Existing sensor ids preserved; added `0.1% low`, `avg-fps`, `min-fps`, `max-fps`, `sync interval`, `status` and the CPU/GPU timing sensors.
 
 - **Build**
@@ -23,7 +24,7 @@
   - Uses `Microsoft.Diagnostics.Tracing.TraceEvent` 4.0.2.
 
 - **Known gap**
-  - GPU power/temperature/clock/memory and CPU power/temperature/clock still need PresentMon's `ControlLib` vendor providers (NVAPI/NVML/ADL/IGCL/WMI); they are the next phase.
+  - CPU power/temperature depend on platform support (UCI/vendor paths) and may stay at `0`.
   - Frame generation requires the Intel-PresentMon instrumentation provider or `MMIOFlipMultiPlaneOverlay3`; without it the frame type falls back to "Not set".
 
 ## v1.1.2 (October 13, 2025)

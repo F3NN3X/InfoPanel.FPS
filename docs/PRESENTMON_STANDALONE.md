@@ -8,7 +8,8 @@ Status: **core + native frame analysis implemented** (v2.0.0). Telemetry and fra
 - **Native frame analysis:** `infopanel-presentmon.dll` is built from PresentMon 2.6.0 `PresentData`/`CommonUtilities` and exposes `ipm_initialize`, `ipm_start_tracking`, `ipm_stop_tracking`, `ipm_poll` and `ipm_shutdown`. It uses `MetricsCalculator`/`UnifiedSwapChain` for CPU/GPU busy/wait/time, display/GPU latency, present mode, dropped frames and frame type.
 - **C# integration:** `NativePresentMonMetricsService` polls the native provider; `HybridPerformanceMonitoringService` uses it when available and falls back to the managed ETW service otherwise.
 - **Build:** `scripts/build-native.ps1` fetches the pinned PresentMon source, bootstraps the pinned vcpkg baseline and builds the DLL with the VS 2022 C++ toolchain. The release workflow runs it before the plugin build.
-- **Still pending:** GPU power/temperature/clock/memory and CPU telemetry (`ControlLib` NVAPI/NVML/ADL/IGCL/WMI), and frame generation when the Intel-PresentMon provider is not available.
+- **Telemetry:** the native provider links PresentMon's `ControlLib` providers (NVAPI/NVML/ADL/IGCL/WMI) on a dedicated polling thread and exposes GPU power/temperature/clock/memory, GPU utilization/fan and CPU utilization/clock. CPU power/temperature depend on platform support.
+- **Still pending:** CPU power/temperature on platforms without a usable provider, and frame generation when the Intel-PresentMon provider is not available.
 
 ## 1. Goal
 

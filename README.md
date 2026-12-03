@@ -65,6 +65,14 @@ The `FPS` container exposes:
 | `display latency`, `gpu latency` | ms | PresentData |
 | `animation error` | ms | PresentData |
 | `dropped frames` | % | PresentData |
+| `gpu utilization` | % | PresentMon ControlLib telemetry |
+| `gpu power` | W | PresentMon ControlLib telemetry |
+| `gpu temperature` | °C | PresentMon ControlLib telemetry |
+| `gpu clock` | MHz | PresentMon ControlLib telemetry |
+| `gpu memory used` | MB | PresentMon ControlLib telemetry |
+| `cpu utilization` | % | PresentMon ControlLib / WMI |
+| `cpu clock` | MHz | PresentMon ControlLib / WMI |
+| `cpu power`, `cpu temperature` | W / °C | vendor/UCI telemetry where available |
 | `present mode`, `display-mode`, `graphics-api`, `frame generation` | text | PresentData |
 | `sync interval`, `tearing` | text | PresentData |
 | `windowtitle` | text | Fullscreen window detection |
@@ -72,7 +80,7 @@ The `FPS` container exposes:
 | `gpu-name` | text | WMI / PresentData |
 | `status` | text | Capture state |
 
-GPU power, temperature, clock, memory, and CPU power/temperature/clock remain at `0` until the telemetry phase (PresentMon `ControlLib` NVAPI/NVML/ADL/IGCL/WMI providers) is integrated.
+GPU power/temperature/clock/memory and CPU utilization/clock are populated by the native provider when the vendor API exposes them. CPU power/temperature depend on the platform and may stay at `0`.
 
 ## Build
 
@@ -94,7 +102,7 @@ The `Release Build` workflow builds the native provider, builds the plugin with 
 
 ## Roadmap
 
-* **GPU/CPU telemetry:** link PresentMon's `ControlLib` providers (NVAPI/NVML/ADL/IGCL/WMI) into the native provider for GPU power/temperature/clock/memory and CPU telemetry.
+* **CPU power/temperature:** add platform-specific providers (UCI for Intel, vendor/EC paths for AMD) where available.
 * **Frame generation:** bundle/register the Intel-PresentMon instrumentation provider or use `MMIOFlipMultiPlaneOverlay3` where available.
 * **Anti-cheat validation:** test EA AntiCheat, EAC, BattlEye, Vanguard, Ricochet and FACEIT.
 

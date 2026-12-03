@@ -79,6 +79,30 @@ extern "C" {
     /* Last error message (UTF-8); valid until the next API call. */
     IPM_API const char* ipm_last_error(void);
 
+    /*
+     * Latest hardware telemetry snapshot. Values are zero when unavailable.
+     * Memory values are in MB, clocks in MHz, power in W, temperature in C.
+     */
+    typedef struct ipm_telemetry
+    {
+        double gpu_power_w;
+        double gpu_temperature_c;
+        double gpu_clock_mhz;
+        double gpu_memory_used_mb;
+        double gpu_memory_size_mb;
+        double gpu_utilization_percent;
+        double gpu_fan_rpm;
+        double cpu_utilization_percent;
+        double cpu_frequency_mhz;
+        double cpu_power_w;
+        double cpu_temperature_c;
+        int32_t gpu_available;
+        int32_t cpu_available;
+    } ipm_telemetry;
+
+    /* Copies the latest telemetry snapshot. Non-blocking. */
+    IPM_API int ipm_poll_telemetry(ipm_telemetry* out);
+
 #ifdef __cplusplus
 }
 #endif

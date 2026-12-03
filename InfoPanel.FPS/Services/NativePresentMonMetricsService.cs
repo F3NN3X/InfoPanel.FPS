@@ -28,6 +28,7 @@ namespace InfoPanel.FPS.Services
         private string _status = "Not started";
         private bool _initialized;
         private PerformanceMetrics? _latest;
+        private IpmTelemetry _telemetry;
 
         private readonly IpmFrameMetrics[] _pollBuffer = new IpmFrameMetrics[PollBufferSize];
 
@@ -197,6 +198,7 @@ namespace InfoPanel.FPS.Services
                     long now = Environment.TickCount64;
                     if (now - lastPublish >= PublishIntervalMs)
                     {
+                        _native!.PollTelemetry(out _telemetry);
                         Publish();
                         lastPublish = now;
                     }
@@ -251,6 +253,15 @@ namespace InfoPanel.FPS.Services
                 GpuLatencyMs = (float)snapshot.GpuLatencyMs,
                 AnimationErrorMs = (float)snapshot.AnimationErrorMs,
                 DroppedFramesPercent = (float)snapshot.DroppedFramesPercent,
+                GpuPowerWatts = (float)_telemetry.gpu_power_w,
+                GpuTemperatureCelsius = (float)_telemetry.gpu_temperature_c,
+                GpuClockMhz = (float)_telemetry.gpu_clock_mhz,
+                GpuMemoryUsedMb = (float)_telemetry.gpu_memory_used_mb,
+                GpuUtilizationPercent = (float)_telemetry.gpu_utilization_percent,
+                CpuUtilizationPercent = (float)_telemetry.cpu_utilization_percent,
+                CpuPowerWatts = (float)_telemetry.cpu_power_w,
+                CpuTemperatureCelsius = (float)_telemetry.cpu_temperature_c,
+                CpuClockMhz = (float)_telemetry.cpu_frequency_mhz,
                 SyncInterval = snapshot.SyncInterval.ToString(),
                 AllowsTearing = snapshot.AllowsTearing ? "Yes" : "No",
                 PresentMode = TranslatePresentMode(snapshot.PresentMode),

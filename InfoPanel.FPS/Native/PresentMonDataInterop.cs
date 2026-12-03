@@ -46,6 +46,24 @@ namespace InfoPanel.FPS.Native
         public int is_dropped;
     }
 
+    [StructLayout(LayoutKind.Sequential)]
+    public struct IpmTelemetry
+    {
+        public double gpu_power_w;
+        public double gpu_temperature_c;
+        public double gpu_clock_mhz;
+        public double gpu_memory_used_mb;
+        public double gpu_memory_size_mb;
+        public double gpu_utilization_percent;
+        public double gpu_fan_rpm;
+        public double cpu_utilization_percent;
+        public double cpu_frequency_mhz;
+        public double cpu_power_w;
+        public double cpu_temperature_c;
+        public int gpu_available;
+        public int cpu_available;
+    }
+
     /// <summary>
     /// Explicit loader/delegates for infopanel-presentmon.dll so it is resolved from the plugin
     /// folder rather than relying on the host's DLL search path.
@@ -70,6 +88,9 @@ namespace InfoPanel.FPS.Native
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
         private delegate IntPtr IpmLastError();
 
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        private delegate int IpmPollTelemetry(out IpmTelemetry telemetry);
+
         private IntPtr _module;
         private readonly IpmInitialize _initialize;
         private readonly IpmStartTracking _startTracking;
@@ -77,6 +98,7 @@ namespace InfoPanel.FPS.Native
         private readonly IpmPoll _poll;
         private readonly IpmShutdown _shutdown;
         private readonly IpmLastError _lastError;
+        private readonly IpmPollTelemetry _pollTelemetry;
 
         public PresentMonDataNative(string dllPath)
         {
@@ -90,6 +112,7 @@ namespace InfoPanel.FPS.Native
             _poll = Bind<IpmPoll>("ipm_poll");
             _shutdown = Bind<IpmShutdown>("ipm_shutdown");
             _lastError = Bind<IpmLastError>("ipm_last_error");
+            _pollTelemetry = Bind<IpmPollTelemetry>("ipm_poll_telemetry");
         }
 
         private T Bind<T>(string exportName) where T : Delegate
@@ -101,6 +124,7 @@ namespace InfoPanel.FPS.Native
         public int StartTracking(uint processId) => _startTracking(processId);
         public int StopTracking(uint processId) => _stopTracking(processId);
         public int Poll(IpmFrameMetrics[] frames, uint maxFrames, out uint count) => _poll(frames, maxFrames, out count);
+        public int PollTelemetry(out IpmTelemetry telemetry) => _pollTelemetry(out telemetry);
         public void Shutdown() => _shutdown();
 
         public string LastError()

@@ -13,6 +13,7 @@
 
 #include <windows.h>
 #include <evntcons.h>
+#include <objbase.h>
 
 #include <PresentData/PresentMonTraceSession.hpp>
 #include <PresentData/PresentMonTraceConsumer.hpp>
@@ -21,6 +22,16 @@
 #include <CommonUtilities/mc/MetricsCalculator.h>
 #include <CommonUtilities/mc/MetricsTypes.h>
 #include <CommonUtilities/mc/UnifiedSwapChain.h>
+
+#include <ControlLib/TelemetryProvider.h>
+#include <ControlLib/TelemetryDeviceFingerprint.h>
+#include <ControlLib/nvapi/NvapiTelemetryProvider.h>
+#include <ControlLib/nvml/NvmlTelemetryProvider.h>
+#include <ControlLib/adl/AdlTelemetryProvider.h>
+#include <ControlLib/igcl/IgclTelemetryProvider.h>
+#include <ControlLib/wmi/WmiTelemetryProvider.h>
+#include <Interprocess/source/MetricCapabilities.h>
+#include <Interprocess/source/TelemetryMap.h>
 
 // The PresentData logging utility requires the consuming module to provide the default channel.
 namespace pmon::util::log
@@ -115,6 +126,162 @@ namespace
             (*outCount)++;
         }
     }
+
+    struct TelemetryRoute
+    {
+        pmon::tel::TelemetryProvider* provider = nullptr;
+        uint32_t deviceId = 0;
+    };
+
+    struct TelemetryState
+    {
+        std::vector<std::unique_ptr<pmon::tel::TelemetryProvider>> providers;
+        std::unordered_map<int, TelemetryRoute> routes;
+        ipm_telemetry snapshot{};
+    };
+
+    TelemetryState g_telemetry;
+    std::mutex g_telemetryMutex;
+    std::atomic<bool> g_telemetryRunning{ false };
+    std::thread g_telemetryThread;
+
+    double ToDouble(const pmon::tel::TelemetryMetricValue& value)
+    {
+        if (auto p = std::get_if<double>(&value)) return *p;
+        if (auto p = std::get_if<uint32_t>(&value)) return static_cast<double>(*p);
+        if (auto p = std::get_if<uint64_t>(&value)) return static_cast<double>(*p);
+        if (auto p = std::get_if<int>(&value)) return static_cast<double>(*p);
+        if (auto p = std::get_if<bool>(&value)) return *p ? 1.0 : 0.0;
+        return 0.0;
+    }
+
+    void AddTelemetryProvider(std::unique_ptr<pmon::tel::TelemetryProvider> provider)
+    {
+        if (!provider)
+            return;
+
+        try
+        {
+            auto caps = provider->GetCaps();
+            for (auto& [deviceId, capability] : caps)
+            {
+                for (int metric : {
+                    static_cast<int>(PM_METRIC_GPU_POWER),
+                    static_cast<int>(PM_METRIC_GPU_TEMPERATURE),
+                    static_cast<int>(PM_METRIC_GPU_FREQUENCY),
+                    static_cast<int>(PM_METRIC_GPU_MEM_USED),
+                    static_cast<int>(PM_METRIC_GPU_MEM_SIZE),
+                    static_cast<int>(PM_METRIC_GPU_UTILIZATION),
+                    static_cast<int>(PM_METRIC_GPU_FAN_SPEED),
+                    static_cast<int>(PM_METRIC_CPU_UTILIZATION),
+                    static_cast<int>(PM_METRIC_CPU_FREQUENCY),
+                    static_cast<int>(PM_METRIC_CPU_POWER),
+                    static_cast<int>(PM_METRIC_CPU_TEMPERATURE),
+                })
+                {
+                    if (capability.Check(static_cast<PM_METRIC>(metric)) == 0)
+                        continue;
+
+                    auto& route = g_telemetry.routes[metric];
+                    if (route.provider == nullptr)
+                        route = TelemetryRoute{ provider.get(), deviceId };
+                }
+            }
+        }
+        catch (...)
+        {
+            // A provider can fail capability discovery on unsupported hardware.
+        }
+
+        g_telemetry.providers.push_back(std::move(provider));
+    }
+
+    bool PollMetric(
+        const std::unordered_map<int, TelemetryRoute>& routes,
+        PM_METRIC metric,
+        int64_t requestQpc,
+        double& value)
+    {
+        const auto it = routes.find(static_cast<int>(metric));
+        if (it == routes.end() || it->second.provider == nullptr)
+            return false;
+
+        try
+        {
+            value = ToDouble(it->second.provider->PollMetric(it->second.deviceId, metric, 0, requestQpc));
+            return true;
+        }
+        catch (...)
+        {
+            return false;
+        }
+    }
+
+    void PollTelemetry()
+    {
+        if (g_telemetry.routes.empty())
+            return;
+
+        const int64_t qpc = pmon::util::GetCurrentTimestamp();
+        ipm_telemetry t{};
+        bool gpuAvailable = false;
+        bool cpuAvailable = false;
+
+        gpuAvailable |= PollMetric(g_telemetry.routes, PM_METRIC_GPU_POWER, qpc, t.gpu_power_w);
+        gpuAvailable |= PollMetric(g_telemetry.routes, PM_METRIC_GPU_TEMPERATURE, qpc, t.gpu_temperature_c);
+        gpuAvailable |= PollMetric(g_telemetry.routes, PM_METRIC_GPU_FREQUENCY, qpc, t.gpu_clock_mhz);
+        gpuAvailable |= PollMetric(g_telemetry.routes, PM_METRIC_GPU_UTILIZATION, qpc, t.gpu_utilization_percent);
+        gpuAvailable |= PollMetric(g_telemetry.routes, PM_METRIC_GPU_FAN_SPEED, qpc, t.gpu_fan_rpm);
+
+        double memoryUsedBytes = 0.0;
+        double memorySizeBytes = 0.0;
+        if (PollMetric(g_telemetry.routes, PM_METRIC_GPU_MEM_USED, qpc, memoryUsedBytes))
+        {
+            t.gpu_memory_used_mb = memoryUsedBytes / (1024.0 * 1024.0);
+            gpuAvailable = true;
+        }
+        if (PollMetric(g_telemetry.routes, PM_METRIC_GPU_MEM_SIZE, qpc, memorySizeBytes))
+        {
+            t.gpu_memory_size_mb = memorySizeBytes / (1024.0 * 1024.0);
+            gpuAvailable = true;
+        }
+
+        cpuAvailable |= PollMetric(g_telemetry.routes, PM_METRIC_CPU_UTILIZATION, qpc, t.cpu_utilization_percent);
+        cpuAvailable |= PollMetric(g_telemetry.routes, PM_METRIC_CPU_FREQUENCY, qpc, t.cpu_frequency_mhz);
+        cpuAvailable |= PollMetric(g_telemetry.routes, PM_METRIC_CPU_POWER, qpc, t.cpu_power_w);
+        cpuAvailable |= PollMetric(g_telemetry.routes, PM_METRIC_CPU_TEMPERATURE, qpc, t.cpu_temperature_c);
+
+        t.gpu_available = gpuAvailable ? 1 : 0;
+        t.cpu_available = cpuAvailable ? 1 : 0;
+
+        std::lock_guard<std::mutex> lock(g_telemetryMutex);
+        g_telemetry.snapshot = t;
+    }
+
+    void TelemetryThreadMain()
+    {
+        const HRESULT comResult = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+        const bool comInitialized = SUCCEEDED(comResult);
+
+        try { AddTelemetryProvider(std::make_unique<pmon::tel::nvapi::NvapiTelemetryProvider>()); } catch (...) {}
+        try { AddTelemetryProvider(std::make_unique<pmon::tel::nvml::NvmlTelemetryProvider>()); } catch (...) {}
+        try { AddTelemetryProvider(std::make_unique<pmon::tel::adl::AdlTelemetryProvider>()); } catch (...) {}
+        try { AddTelemetryProvider(std::make_unique<pmon::tel::igcl::IgclTelemetryProvider>()); } catch (...) {}
+        try { AddTelemetryProvider(std::make_unique<pmon::tel::wmi::WmiTelemetryProvider>()); } catch (...) {}
+
+        while (g_telemetryRunning.load())
+        {
+            try { PollTelemetry(); } catch (...) {}
+            for (int i = 0; i < 10 && g_telemetryRunning.load(); i++)
+                Sleep(100);
+        }
+
+        g_telemetry.providers.clear();
+        g_telemetry.routes.clear();
+
+        if (comInitialized)
+            CoUninitialize();
+    }
 }
 
 extern "C"
@@ -176,6 +343,9 @@ extern "C"
                 SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_TIME_CRITICAL);
                 ProcessTrace(&g_traceSession->mTraceHandle, 1, nullptr, nullptr);
             });
+
+            g_telemetryRunning.store(true);
+            g_telemetryThread = std::thread(TelemetryThreadMain);
 
             return 0;
         }
@@ -334,6 +504,15 @@ extern "C"
         if (g_consumerThread.joinable())
             g_consumerThread.join();
 
+        g_telemetryRunning.store(false);
+        if (g_telemetryThread.joinable())
+            g_telemetryThread.join();
+
+        {
+            std::lock_guard<std::mutex> telemetryLock(g_telemetryMutex);
+            g_telemetry.snapshot = {};
+        }
+
         g_swapChains.clear();
         g_pendingFrames.clear();
         g_qpc.reset();
@@ -345,6 +524,16 @@ extern "C"
     {
         std::lock_guard<std::mutex> lock(g_errorMutex);
         return g_lastError.c_str();
+    }
+
+    int ipm_poll_telemetry(ipm_telemetry* out)
+    {
+        if (!out)
+            return -1;
+
+        std::lock_guard<std::mutex> lock(g_telemetryMutex);
+        *out = g_telemetry.snapshot;
+        return 0;
     }
 }
 
