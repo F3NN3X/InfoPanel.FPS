@@ -1,6 +1,6 @@
 # InfoPanel.FPS: native PresentMon API refactor
 
-Status: **service-based prototype** (implemented in PR #5, branch `presentmon-2.6-native`). Superseded for the standalone goal by [`PRESENTMON_STANDALONE.md`](PRESENTMON_STANDALONE.md). Target version: **2.0.0**.
+Status: **service-based prototype** (implemented in PR #5, branch `presentmon-2.6-native`). Superseded for the standalone goal by [`PRESENTMON_STANDALONE.md`](PRESENTMON_STANDALONE.md). Target version: **1.5.0**.
 
 Decision: drop the `PresentMonFps` NuGet package and integrate Intel's PresentMon API 2
 (`PresentMonAPI2.dll` talking to `PresentMonService.exe`) directly. The plugin bundles both binaries
@@ -373,7 +373,7 @@ Ignore=explorer.exe,Discord.exe,steamwebhelper.exe
   - percentile and low-FPS maths for the frame-stream path;
   - sensor id stability (a snapshot of the id list).
 - **Docs:** update the README (requirements: InfoPanel elevated; bundled PresentMon version; the
-  sensor list), CHANGELOG 2.0.0, and `PluginInfo.ini` description and version.
+  sensor list), CHANGELOG 1.5.0, and `PluginInfo.ini` description and version.
 
 ---
 
@@ -393,7 +393,7 @@ Ignore=explorer.exe,Discord.exe,steamwebhelper.exe
 4. **Metrics:** queries, the swap-chain choice, lows, mapping into `PerformanceMetrics`, and the
    sensors.
 5. **Packaging:** the fetch script, csproj copy, release workflow and licence.
-6. **Validation** (section 8), then release 2.0.0.
+6. **Validation** (section 8), then release 1.5.0.
 
 ---
 

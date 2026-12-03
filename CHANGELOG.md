@@ -1,6 +1,6 @@
 # CHANGELOG
 
-## v2.0.0 (December 3, 2026)
+## v1.5.0 (December 3, 2026)
 
 - **Standalone in-process capture**
   - Removed the `PresentMonFps` NuGet package and its separate TraceEvent capture path.

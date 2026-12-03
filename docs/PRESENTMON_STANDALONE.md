@@ -1,8 +1,8 @@
 # Standalone PresentMon integration: investigation and roadmap
 
-Status: **core + native frame analysis implemented** (v2.0.0). Telemetry and frame-generation provider pending.
+Status: **core + native frame analysis implemented** (v1.5.0). Telemetry and frame-generation provider pending.
 
-## Implementation status (v2.0.0)
+## Implementation status (v1.5.0)
 
 - **Managed ETW core:** `EtwSessionHost`/`EtwFpsMonitoringService` create one `TraceEventSession` at startup and toggle DxgKrnl/D3D9 providers while tracking.
 - **Native frame analysis:** `infopanel-presentmon.dll` is built from PresentMon 2.6.0 `PresentData`/`CommonUtilities` and exposes `ipm_initialize`, `ipm_start_tracking`, `ipm_stop_tracking`, `ipm_poll` and `ipm_shutdown`. It uses `MetricsCalculator`/`UnifiedSwapChain` for CPU/GPU busy/wait/time, display/GPU latency, present mode, dropped frames and frame type.

@@ -2,7 +2,7 @@
 
 A standalone plugin for the InfoPanel app that displays real-time frame and hardware metrics for fullscreen applications.
 
-**Version:** 2.0.0  
+**Version:** 1.5.0  
 **Author:** F3NN3X
 
 ## Overview
