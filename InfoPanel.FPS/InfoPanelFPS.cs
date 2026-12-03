@@ -155,45 +155,28 @@ namespace InfoPanel.FPS
         {
             try
             {
-                // Check for app closure like the old version did
+                // Keep capturing the tracked process even when it is not in the foreground.
+                // Only stop when it exits or when a different fullscreen app takes over.
                 var currentWindow = _windowDetectionService.GetCurrentFullscreenWindow();
-                uint pid = currentWindow?.ProcessId ?? 0;
-                
-                // Key cleanup logic from old version: if no PID detected but we're still monitoring
-                if (pid == 0 && _performanceService.IsMonitoring)
-                {
-                    Console.WriteLine("UpdateAsync detected no fullscreen app; stopping monitoring and resetting sensors");
-                    await StopMonitoringAsync().ConfigureAwait(false);
-                }
-                // Additional check: if PID changed from what we're monitoring
-                else if (pid != 0 && _performanceService.IsMonitoring && _currentState.Window.ProcessId != pid)
-                {
-                    Console.WriteLine($"UpdateAsync detected PID change: monitoring {_currentState.Window.ProcessId} but found {pid}; stopping monitoring");
-                    await StopMonitoringAsync().ConfigureAwait(false);
-                }
-                // Check if monitored process still exists (additional safety check)
-                else if (_performanceService.IsMonitoring && _currentState.Window.ProcessId != 0)
-                {
-                    bool processExists = false;
-                    try
-                    {
-                        using var process = System.Diagnostics.Process.GetProcessById((int)_currentState.Window.ProcessId);
-                        processExists = !process.HasExited;
-                    }
-                    catch (ArgumentException)
-                    {
-                        processExists = false;
-                    }
-                    catch (Exception ex)
-                    {
-                        Console.WriteLine($"UpdateAsync: Error checking process {_currentState.Window.ProcessId}: {ex}");
-                        processExists = false;
-                    }
+                uint foregroundPid = currentWindow?.ProcessId ?? 0;
+                uint trackedPid = _currentState.Window.ProcessId;
 
-                    if (!processExists)
+                if (_performanceService.IsMonitoring)
+                {
+                    if (!IsProcessRunning(trackedPid))
                     {
-                        Console.WriteLine($"UpdateAsync: Monitored process {_currentState.Window.ProcessId} no longer exists; stopping monitoring");
+                        Console.WriteLine($"UpdateAsync: Monitored process {trackedPid} no longer exists; stopping monitoring");
                         await StopMonitoringAsync().ConfigureAwait(false);
+                    }
+                    else if (foregroundPid != 0 && foregroundPid != trackedPid)
+                    {
+                        Console.WriteLine($"UpdateAsync: Fullscreen PID changed from {trackedPid} to {foregroundPid}; switching capture");
+                        await StopMonitoringAsync().ConfigureAwait(false);
+                    }
+                    else if (!string.IsNullOrWhiteSpace(currentWindow?.WindowTitle)
+                             && _currentState.Window.WindowTitle != currentWindow.WindowTitle)
+                    {
+                        _currentState.Window.WindowTitle = currentWindow.WindowTitle;
                     }
                 }
 
@@ -205,8 +188,8 @@ namespace InfoPanel.FPS
 
                 // Log current state for debugging
                 Console.WriteLine($"UpdateAsync - Monitoring: {_performanceService.IsMonitoring}, " +
-                                $"Window PID: {_currentState.Window.ProcessId}, " +
-                                $"Detected PID: {pid}, " +
+                                $"Window PID: {trackedPid}, " +
+                                $"Foreground PID: {foregroundPid}, " +
                                 $"FPS: {_currentState.Performance.Fps:F1}, " +
                                 $"Title: {_currentState.Window.WindowTitle}, " +
                                 $"Resolution: {_currentState.System.Resolution}");
@@ -258,83 +241,70 @@ namespace InfoPanel.FPS
                 {
                     var currentWindow = _windowDetectionService.GetCurrentFullscreenWindow();
                     var systemInfo = _systemInfoService.GetSystemInformation();
-                    uint pid = currentWindow?.ProcessId ?? 0;
+                    uint foregroundPid = currentWindow?.ProcessId ?? 0;
+                    uint trackedPid = _currentState.Window.ProcessId;
 
-                    Console.WriteLine($"Continuous monitoring check - PID: {pid}, " +
+                    Console.WriteLine($"Continuous monitoring check - Foreground PID: {foregroundPid}, " +
+                                    $"Tracked PID: {trackedPid}, " +
                                     $"Title: {currentWindow?.WindowTitle ?? "None"}, " +
                                     $"IsMonitoring: {_performanceService.IsMonitoring}, " +
                                     $"CurrentWindowValid: {currentWindow?.IsValid}, " +
                                     $"IsFullscreen: {currentWindow?.IsFullscreen}");
 
-                    if (pid != 0 && !_performanceService.IsMonitoring)
+                    if (foregroundPid != 0 && !_performanceService.IsMonitoring)
                     {
-                        Console.WriteLine($"STARTING monitoring for new fullscreen app PID {pid}");
-                        // Start monitoring new fullscreen app
+                        Console.WriteLine($"STARTING monitoring for fullscreen app PID {foregroundPid}");
                         _currentState.Window = currentWindow!;
                         _currentState.System = systemInfo;
                         _currentState.IsMonitoring = true;
-                        
+
                         // Reset performance metrics like the old version
                         _currentState.Performance = new PerformanceMetrics();
-                        await StartMonitoringAsync(pid).ConfigureAwait(false);
+                        await StartMonitoringAsync(foregroundPid).ConfigureAwait(false);
                     }
-                    else if (pid == 0 && _performanceService.IsMonitoring)
+                    else if (foregroundPid != 0 && foregroundPid != trackedPid)
                     {
-                        Console.WriteLine("STOPPING monitoring - no fullscreen app detected");
-                        // Stop monitoring when app closes or loses fullscreen
+                        Console.WriteLine($"DIFFERENT PROCESS DETECTED: Current={trackedPid}, New={foregroundPid}. Switching monitoring.");
                         await StopMonitoringAsync().ConfigureAwait(false);
-                        _currentState.System = systemInfo; // Update system info even when not monitoring
+                        _currentState.Window = currentWindow!;
+                        _currentState.System = systemInfo;
+                        _currentState.IsMonitoring = true;
+                        _currentState.Performance = new PerformanceMetrics();
+                        await StartMonitoringAsync(foregroundPid).ConfigureAwait(false);
                     }
-                    else if (pid != 0 && _performanceService.IsMonitoring)
+                    else if (_performanceService.IsMonitoring)
                     {
-                        Console.WriteLine($"App still fullscreen, checking if same process (Current: {_currentState.Window.ProcessId})");
-                        
-                        // Check if the currently monitored process still exists
-                        bool currentProcessExists = false;
-                        try
+                        if (!IsProcessRunning(trackedPid))
                         {
-                            using var process = System.Diagnostics.Process.GetProcessById((int)_currentState.Window.ProcessId);
-                            currentProcessExists = !process.HasExited;
-                        }
-                        catch (ArgumentException)
-                        {
-                            // Process not found
-                            currentProcessExists = false;
-                        }
-                        catch (Exception ex)
-                        {
-                            Console.WriteLine($"Error checking if process {_currentState.Window.ProcessId} exists: {ex}");
-                            currentProcessExists = false;
-                        }
-
-                        if (!currentProcessExists)
-                        {
-                            Console.WriteLine($"Currently monitored process {_currentState.Window.ProcessId} no longer exists, stopping monitoring");
+                            Console.WriteLine($"Currently monitored process {trackedPid} no longer exists, stopping monitoring");
                             await StopMonitoringAsync().ConfigureAwait(false);
                             _currentState.System = systemInfo;
                         }
-                        else if (_currentState.Window.ProcessId == currentWindow!.ProcessId && 
-                            _currentState.Window.WindowTitle != currentWindow.WindowTitle)
+                        else
                         {
-                            Console.WriteLine($"Same process, updating window title from '{_currentState.Window.WindowTitle}' to '{currentWindow.WindowTitle}'");
-                            _currentState.Window.WindowTitle = currentWindow.WindowTitle;
+                            // The game may be alt-tabbed. Keep capturing while its process is alive.
+                            if (foregroundPid == trackedPid
+                                && currentWindow != null
+                                && !string.IsNullOrWhiteSpace(currentWindow.WindowTitle)
+                                && _currentState.Window.WindowTitle != currentWindow.WindowTitle)
+                            {
+                                Console.WriteLine($"Same process, updating window title from '{_currentState.Window.WindowTitle}' to '{currentWindow.WindowTitle}'");
+                                _currentState.Window.WindowTitle = currentWindow.WindowTitle;
+                            }
+                            else if (foregroundPid == 0)
+                            {
+                                Console.WriteLine($"Monitored process {trackedPid} is in the background; keeping capture active");
+                            }
+
+                            _currentState.System = systemInfo;
                         }
-                        else if (_currentState.Window.ProcessId != currentWindow.ProcessId)
-                        {
-                            Console.WriteLine($"DIFFERENT PROCESS DETECTED: Current={_currentState.Window.ProcessId}, New={currentWindow.ProcessId}. Switching monitoring.");
-                            // Different process - need to switch monitoring
-                            await StopMonitoringAsync().ConfigureAwait(false);
-                            _currentState.Window = currentWindow;
-                            _currentState.IsMonitoring = true;
-                            await StartMonitoringAsync(currentWindow.ProcessId).ConfigureAwait(false);
-                        }
-                        _currentState.System = systemInfo;
                     }
-                    else if (pid == 0 && !_performanceService.IsMonitoring)
+                    else
                     {
                         // No fullscreen app detected, update system info but keep sensors clear
                         _currentState.System = systemInfo;
-                        _currentState.Window = new WindowInformation { WindowTitle = "-" }; // Match old version
+                        if (trackedPid != 0)
+                            _currentState.Window = new WindowInformation { WindowTitle = "-" }; // Match old version
                     }
 
                     await Task.Delay(TimeSpan.FromSeconds(1), cancellationToken).ConfigureAwait(false);
@@ -347,6 +317,31 @@ namespace InfoPanel.FPS
             catch (Exception ex)
             {
                 Console.WriteLine($"Continuous monitoring loop error: {ex}");
+            }
+        }
+
+        /// <summary>
+        /// Returns true while the process still exists. Used to keep capture alive when the
+        /// game window is no longer in the foreground.
+        /// </summary>
+        private static bool IsProcessRunning(uint processId)
+        {
+            if (processId == 0)
+                return false;
+
+            try
+            {
+                using var process = System.Diagnostics.Process.GetProcessById((int)processId);
+                return !process.HasExited;
+            }
+            catch (ArgumentException)
+            {
+                return false;
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Error checking if process {processId} exists: {ex}");
+                return false;
             }
         }
 
@@ -451,6 +446,15 @@ namespace InfoPanel.FPS
                 Console.WriteLine($"Window changed - PID: {windowInfo.ProcessId}, " +
                                 $"Title: {windowInfo.WindowTitle}, " +
                                 $"Fullscreen: {windowInfo.IsFullscreen}");
+
+                // While a capture is active, do not let alt-tabbing to another window
+                // replace the tracked game's title with the foreground app's title.
+                if (_performanceService.IsMonitoring
+                    && (!windowInfo.IsValid || windowInfo.ProcessId != _currentState.Window.ProcessId))
+                {
+                    Console.WriteLine($"Ignoring foreground window change to PID {windowInfo.ProcessId}; still capturing PID {_currentState.Window.ProcessId}");
+                    return;
+                }
 
                 // Update sensor immediately
                 _sensorService.UpdateWindowSensor(windowInfo);

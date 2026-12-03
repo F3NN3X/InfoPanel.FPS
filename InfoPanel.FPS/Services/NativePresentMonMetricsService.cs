@@ -25,6 +25,7 @@ namespace InfoPanel.FPS.Services
         private CancellationTokenSource? _pollCts;
         private Task? _pollTask;
         private uint _currentPid;
+        private string? _graphicsApiDetail;
         private string _status = "Not started";
         private bool _initialized;
         private PerformanceMetrics? _latest;
@@ -113,9 +114,14 @@ namespace InfoPanel.FPS.Services
                 return;
             }
 
+            // PresentMon only reports DXGI vs D3D9. Inspect the loaded modules once per
+            // capture to distinguish D3D11/D3D12/Vulkan/OpenGL where the process allows it.
+            var graphicsApiDetail = GraphicsApiDetector.Detect(processId);
+
             lock (_gate)
             {
                 _currentPid = processId;
+                _graphicsApiDetail = graphicsApiDetail;
                 _aggregator.Reset();
                 ResetSessionStats();
                 IsMonitoring = true;
@@ -163,6 +169,7 @@ namespace InfoPanel.FPS.Services
                     _currentPid = 0;
                 }
 
+                _graphicsApiDetail = null;
                 _aggregator.Reset();
                 ResetSessionStats();
                 _latest = null;
@@ -263,7 +270,7 @@ namespace InfoPanel.FPS.Services
                 PresentMode = TranslatePresentMode(snapshot.PresentMode),
                 DisplayMode = DeriveDisplayMode(snapshot.PresentMode),
                 FrameGeneration = TranslateFrameType(snapshot.FrameType),
-                GraphicsApi = TranslateRuntime(snapshot.Runtime),
+                GraphicsApi = DescribeGraphicsApi(snapshot.Runtime, _graphicsApiDetail),
                 Status = _status,
                 FrameTimeCount = snapshot.FrameTimeCount,
             };
@@ -310,13 +317,26 @@ namespace InfoPanel.FPS.Services
             _ => "-",
         };
 
-        private static string TranslateRuntime(int runtime) => runtime switch
+        private static string DescribeGraphicsApi(int runtime, string? detail)
         {
-            1 => "DirectX",
-            2 => "Direct3D 9",
-            0 => "Other",
-            _ => "-",
-        };
+            if (runtime == 2)
+                return "Direct3D 9";
+
+            if (!string.IsNullOrWhiteSpace(detail))
+            {
+                if (runtime == 1 && detail.StartsWith("DirectX", StringComparison.Ordinal))
+                    return $"{detail} (DXGI)";
+
+                return detail;
+            }
+
+            return runtime switch
+            {
+                1 => "DirectX (DXGI)",
+                0 => "Other",
+                _ => "-",
+            };
+        }
 
         private static string TranslateFrameType(int frameType) => frameType switch
         {

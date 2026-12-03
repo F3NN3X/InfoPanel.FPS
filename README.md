@@ -24,6 +24,8 @@ Both paths create the ETW session once at plugin startup. Providers are enabled 
 * **Frame generation:** reported when the Intel PresentMon instrumentation provider is available (currently falls back to "Not set" otherwise).
 * **Per-swap-chain tracking:** a process can have multiple swap chains (browsers, overlays). The plugin keeps a buffer per chain and reports the primary one, avoiding inflated FPS and sub-millisecond outliers.
 * **Display information:** window title, resolution, refresh rate and GPU name.
+* **Background capture:** monitoring continues while the tracked game keeps running after an alt-tab, and stops when the process exits or a different fullscreen app takes over.
+* **Graphics API detail:** `DirectX 12/11/10 (DXGI)`, `Direct3D 9`, `Vulkan` or `OpenGL` where the game's loaded modules can be inspected, falling back to PresentMon's DXGI/D3D9 runtime.
 * **Automatic fullscreen detection** and cleanup when the application closes.
 * **Existing sensor ids preserved** for dashboard compatibility.
 
@@ -70,7 +72,8 @@ The `FPS` container exposes:
 | `gpu temperature` | °C | PresentMon ControlLib telemetry |
 | `gpu clock` | MHz | PresentMon ControlLib telemetry |
 | `gpu memory used` | MB | PresentMon ControlLib telemetry |
-| `present mode`, `display-mode`, `graphics-api`, `frame generation` | text | PresentData |
+| `present mode`, `display-mode`, `frame generation` | text | PresentData |
+| `graphics-api` | text | PresentData runtime + process module scan |
 | `sync interval`, `tearing` | text | PresentData |
 | `windowtitle` | text | Fullscreen window detection |
 | `resolution`, `refreshrate` | text / Hz | Primary display |
