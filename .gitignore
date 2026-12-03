@@ -10,3 +10,4 @@
 native/.cache/
 native/build/
 native/PresentMon-2.6.0/
+native/PresentMonData/vcpkg_installed/
