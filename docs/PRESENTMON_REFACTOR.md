@@ -1,6 +1,6 @@
 # InfoPanel.FPS: native PresentMon API refactor
 
-Status: **plan, no code yet** (written 2026-10-14). Target version: **2.0.0**.
+Status: **service-based prototype** (implemented in PR #5, branch `presentmon-2.6-native`). Superseded for the standalone goal by [`PRESENTMON_STANDALONE.md`](PRESENTMON_STANDALONE.md). Target version: **2.0.0**.
 
 Decision: drop the `PresentMonFps` NuGet package and integrate Intel's PresentMon API 2
 (`PresentMonAPI2.dll` talking to `PresentMonService.exe`) directly. The plugin bundles both binaries

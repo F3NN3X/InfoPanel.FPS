@@ -1,0 +1,149 @@
+# Standalone PresentMon integration: investigation and roadmap
+
+Status: **core implemented** (v2.0.0 branch `presentmon-etw-standalone`). Advanced metrics pending.
+
+## 1. Goal
+
+Make InfoPanel.FPS standalone:
+
+- No Intel PresentMon service, CLI, or other external process.
+- Capture frame data in-process.
+- Keep the anti-cheat-safe ETW lifecycle introduced in PresentMon 2.5+.
+- Eventually expose the full metric set (GPU busy/wait/time, display/GPU latency, present mode, frame generation, GPU power/temperature/clock/memory) without the service.
+
+## 2. What was measured
+
+A spike using `Microsoft.Diagnostics.Tracing.TraceEvent` 4.0.2 on .NET 8 produced live data:
+
+```
+FPS=59.83   1% low=46.16   frame time=15.5ms
+FPS=59.80   1% low=45.77   frame time=19.5ms
+```
+
+The same spike confirmed:
+
+- A `TraceEventSession` can be created at startup and kept alive while providers are toggled later.
+- `DxgKrnl` Present event `0xB8` payload fields are available through `TraceEvent.PayloadByName`:
+  `hContext`, `hWindow`, `VidPnSourceId`, `FlipInterval`, `Flags`, `ReturnStatus`,
+  `hSrcAllocHandle`, `hDstAllocHandle`.
+- A process can present on more than one swap chain. For a browser, two chains each ran at ~30 FPS and interleaved to ~60 FPS; a naive per-PID calculator produced a 0.68 ms / 1474 FPS outlier. The plugin therefore tracks per `hSrcAllocHandle`/`hContext` and reports the primary chain.
+
+## 3. How PresentMonService handles anti-cheat
+
+The relevant code is `IntelPresentMon/PresentMonService/RealtimePresentMonSession.cpp`:
+
+- `StartEtwSession()` creates the consumer and calls
+  `trace_session_.Start(nullptr, sessionName, false)` — `enableProviders=false`.
+  `PMTraceSession::Start` calls `StartTraceW` here.
+- `UpdateTracking()` detects active targets and calls `trace_session_.StartProviders()`
+  (`EnableTraceEx2`) only when a target is active.
+- When all targets stop, `StopProvidersAndResetConsumer()` calls `StopProviders()`
+  (`DisableTraceEx2`) but keeps the ETW session alive.
+
+`PresentData/PresentMonTraceSession.cpp` shows the same split:
+`StartTraceW` in `Start()`, provider enabling in `EnableProviders()`.
+
+The plugin mirrors this exactly with `TraceEventSession`:
+
+- `EtwSessionHost.Start()` creates the session at plugin startup.
+- `SetTarget()` calls `EnableProvider` for DxgKrnl/D3D9.
+- `ClearTarget()` calls `DisableProvider` and keeps the session.
+- `Dispose()` stops and closes the session.
+
+This is the important anti-cheat property: the kernel session exists before the game starts, so the anti-cheat does not see a new `StartTraceW` after it is running.
+
+## 4. What the standalone core captures
+
+`DxgKrnl` Present (`0xB8`) and `D3D9` Present (`1`) events:
+
+- Present timestamp → CPU frame time / FPS.
+- `hWindow`, `hContext`, `hSrcAllocHandle` → swap-chain grouping and window matching.
+- `FlipInterval` → sync interval.
+- `Flags` → present flags.
+
+Computed metrics:
+
+- FPS over the last second.
+- Frame time.
+- 1% / 0.1% lows from a 1000-frame per-swap-chain ring buffer.
+- Average/min/max FPS.
+- Sync interval.
+- Graphics API (DirectX vs Direct3D 9).
+
+## 5. What still needs PresentMon's analysis
+
+The raw Present event is not enough for the advanced metrics. PresentMon's
+`PresentData/PresentMonTraceConsumer.cpp` correlates many providers/events:
+
+| Metric | Required events / logic |
+|---|---|
+| GPU busy/wait/time | `Context`, `Device`, `HwQueue`, `DmaPacket`, `QueuePacket`, present/flip correlation |
+| Display latency | `Present`, `Flip`, `MMIOFlip`, `VSyncDPC`/`HSyncDPC`, DWM |
+| GPU latency | `Present` → GPU work start via queue/DMA events |
+| Present mode | Sequence of `PresentHistory`, `Flip`, `MMIOFlip`, `IndependentFlip`, DWM |
+| Frame generation | Intel-PresentMon provider or `MMIOFlipMultiPlaneOverlay3` + `FrameType` |
+| Input / click-to-photon | Win32k input events + present correlation |
+| GPU power/temp/clock/memory | NVAPI/NVML, ADL, IGCL, WMI (`IntelPresentMon/ControlLib/*`) |
+
+Porting `PresentMonTraceConsumer` to C# is a large, error-prone rewrite. The practical path is a **native provider DLL** built from Intel's MIT-licensed `PresentData` and `ControlLib`, with a small C API.
+
+## 6. Proposed native wrapper
+
+```
+InfoPanel.FPS.dll (C#)
+    P/Invoke
+        v
+infopanel-presentmon.dll (C++, our wrapper)
+    PresentData/PresentMonTraceSession.cpp
+    PresentData/PresentMonTraceConsumer.cpp
+    ControlLib/NvapiTelemetryProvider.cpp
+    ControlLib/NvmlTelemetryProvider.cpp
+    ControlLib/AdlTelemetryProvider.cpp
+    ControlLib/IgclTelemetryProvider.cpp
+    ControlLib/WmiTelemetryProvider.cpp
+```
+
+Suggested C API:
+
+```c
+int  ipm_initialize(void);                 // create ETW session at startup
+int  ipm_start_tracking(uint32_t pid);     // enable providers
+int  ipm_stop_tracking(uint32_t pid);      // disable providers
+int  ipm_poll(ipm_frame_metrics* out);     // aggregate metrics
+int  ipm_poll_telemetry(ipm_telemetry* out);
+void ipm_shutdown(void);
+```
+
+The wrapper owns `PMTraceSession`/`PMTraceConsumer`, so the anti-cheat lifecycle is identical to the service. It can also link `ControlLib` for vendor telemetry, avoiding a separate process.
+
+### Build considerations
+
+- The repo currently has no C++ build. Add a `native/` project and a GitHub Actions step using the VS 2022 toolchain.
+- `PresentData` depends on `CommonUtilities`; `ControlLib` includes vendor headers and dynamically loads vendor DLLs.
+- The wrapper must expose a stable, blittable struct and never pass C++ objects across the ABI.
+- License: PresentMon is MIT; ship its `LICENSE.txt`.
+
+## 7. Alternative: LibreHardwareMonitor for telemetry
+
+For GPU/CPU power/temperature/clock/memory only, `LibreHardwareMonitorLib` could replace `ControlLib`. It is in-process, but its CPU temperature path uses a kernel driver. That is a different anti-cheat risk profile than Intel's vendor-API approach. Prefer the vendor APIs used by `ControlLib`.
+
+## 8. Phased plan
+
+1. **Standalone core (this branch):** in-process ETW, session at startup, provider toggle, per-swap-chain FPS/frame time/1%/0.1%/avg/min/max, sync interval.
+2. **Native frame-analysis wrapper:** build `PresentData` into `infopanel-presentmon.dll`; expose GPU busy/wait/time, display/GPU latency, present mode and frame type.
+3. **Telemetry:** link `ControlLib` providers (NVAPI/NVML/ADL/IGCL/WMI) into the wrapper and expose GPU/CPU power/temperature/clock/memory.
+4. **Frame generation:** enable the Intel-PresentMon provider and `MMIOFlipMultiPlaneOverlay3` handling in the wrapper; fall back to a heuristic when unavailable.
+
+## 9. .NET SDK and target framework
+
+- `global.json` pins SDK `11.0.100` (`rollForward: latestFeature`).
+- The plugin targets `net8.0-windows` because `Libs/InfoPanel.Plugins.dll` targets `.NETCoreApp,Version=v8.0`. Targeting net9/net10 would risk the plugin failing to load in InfoPanel.
+- `Microsoft.Diagnostics.Tracing.TraceEvent` 4.0.2 is used; it targets `netstandard2.0` and works on net8.0.
+
+## 10. Risks
+
+- **Anti-cheat:** the startup-session/provider-toggle lifecycle is the best available approach, but it still requires ETW privileges and remains game-dependent. Test with EA AntiCheat, EAC, BattlEye, Vanguard, Ricochet and FACEIT.
+- **Native wrapper:** C++ build/ABI maintenance; must keep the wrapper and PresentMon source pinned.
+- **Frame generation:** exact detection needs the Intel provider or driver instrumentation; a standalone build may only approximate it.
+- **Multi-swap-chain apps:** the primary-chain heuristic is correct for games; browsers/overlays need window matching or a manual selection.
+- **Telemetry:** vendor APIs vary by GPU/driver; metrics must remain availability-driven.

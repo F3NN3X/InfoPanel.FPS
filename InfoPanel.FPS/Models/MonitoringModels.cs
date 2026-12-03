@@ -6,7 +6,7 @@ namespace InfoPanel.FPS.Models
     public class PerformanceMetrics
     {
         /// <summary>
-        /// Current frames per second.
+        /// Current frames per second (displayed FPS, falling back to presented FPS).
         /// </summary>
         public float Fps { get; set; }
 
@@ -16,9 +16,169 @@ namespace InfoPanel.FPS.Models
         public float FrameTime { get; set; }
 
         /// <summary>
-        /// 1% low FPS (99th percentile) calculated from frame time buffer.
+        /// 1% low FPS (99th percentile) calculated from the frame time buffer.
         /// </summary>
         public float OnePercentLowFps { get; set; }
+
+        /// <summary>
+        /// 0.1% low FPS (99.9th percentile) calculated from the raw frame time buffer.
+        /// </summary>
+        public float ZeroPointOnePercentLowFps { get; set; }
+
+        /// <summary>
+        /// Frames presented to the GPU per second.
+        /// </summary>
+        public float PresentedFps { get; set; }
+
+        /// <summary>
+        /// Frames produced by the application per second (before frame generation).
+        /// </summary>
+        public float ApplicationFps { get; set; }
+
+        /// <summary>
+        /// Average FPS since monitoring started.
+        /// </summary>
+        public float AverageFps { get; set; }
+
+        /// <summary>
+        /// Minimum one-second FPS sample since monitoring started.
+        /// </summary>
+        public float MinFps { get; set; }
+
+        /// <summary>
+        /// Maximum one-second FPS sample since monitoring started.
+        /// </summary>
+        public float MaxFps { get; set; }
+
+        /// <summary>
+        /// GPU time in milliseconds.
+        /// </summary>
+        public float GpuTimeMs { get; set; }
+
+        /// <summary>
+        /// Time the GPU was busy in milliseconds.
+        /// </summary>
+        public float GpuBusyMs { get; set; }
+
+        /// <summary>
+        /// Time the GPU was waiting in milliseconds.
+        /// </summary>
+        public float GpuWaitMs { get; set; }
+
+        /// <summary>
+        /// Time the CPU was busy in milliseconds.
+        /// </summary>
+        public float CpuBusyMs { get; set; }
+
+        /// <summary>
+        /// Time the CPU was waiting in milliseconds.
+        /// </summary>
+        public float CpuWaitMs { get; set; }
+
+        /// <summary>
+        /// Display latency in milliseconds.
+        /// </summary>
+        public float DisplayLatencyMs { get; set; }
+
+        /// <summary>
+        /// GPU latency in milliseconds.
+        /// </summary>
+        public float GpuLatencyMs { get; set; }
+
+        /// <summary>
+        /// Animation error in milliseconds.
+        /// </summary>
+        public float AnimationErrorMs { get; set; }
+
+        /// <summary>
+        /// Present sync interval, or "-" when unavailable.
+        /// </summary>
+        public string SyncInterval { get; set; } = "-";
+
+        /// <summary>
+        /// Whether the application allows tearing ("Yes", "No" or "-").
+        /// </summary>
+        public string AllowsTearing { get; set; } = "-";
+
+        /// <summary>
+        /// Dropped frames as a percentage of presented frames.
+        /// </summary>
+        public float DroppedFramesPercent { get; set; }
+
+        /// <summary>
+        /// GPU utilization as a percentage.
+        /// </summary>
+        public float GpuUtilizationPercent { get; set; }
+
+        /// <summary>
+        /// GPU board power in watts.
+        /// </summary>
+        public float GpuPowerWatts { get; set; }
+
+        /// <summary>
+        /// GPU temperature in degrees Celsius.
+        /// </summary>
+        public float GpuTemperatureCelsius { get; set; }
+
+        /// <summary>
+        /// GPU clock in MHz.
+        /// </summary>
+        public float GpuClockMhz { get; set; }
+
+        /// <summary>
+        /// GPU memory used in MB.
+        /// </summary>
+        public float GpuMemoryUsedMb { get; set; }
+
+        /// <summary>
+        /// CPU utilization as a percentage.
+        /// </summary>
+        public float CpuUtilizationPercent { get; set; }
+
+        /// <summary>
+        /// CPU package power in watts.
+        /// </summary>
+        public float CpuPowerWatts { get; set; }
+
+        /// <summary>
+        /// CPU temperature in degrees Celsius.
+        /// </summary>
+        public float CpuTemperatureCelsius { get; set; }
+
+        /// <summary>
+        /// CPU clock in MHz.
+        /// </summary>
+        public float CpuClockMhz { get; set; }
+
+        /// <summary>
+        /// GPU name reported by PresentMon introspection.
+        /// </summary>
+        public string GpuName { get; set; } = string.Empty;
+
+        /// <summary>
+        /// Graphics runtime reported by PresentMon (DXGI, D3D9, ...).
+        /// </summary>
+        public string GraphicsApi { get; set; } = "-";
+
+        /// <summary>
+        /// Present mode reported by PresentMon.
+        /// </summary>
+        public string PresentMode { get; set; } = "-";
+
+        /// <summary>
+        /// Derived display mode (Fullscreen, Borderless, Windowed, ...).
+        /// </summary>
+        public string DisplayMode { get; set; } = "-";
+
+        /// <summary>
+        /// Frame generation technique reported by PresentMon.
+        /// </summary>
+        public string FrameGeneration { get; set; } = "-";
+
+        /// <summary>
+        /// PresentMon host/status text.
+        /// </summary>
+        public string Status { get; set; } = string.Empty;
 
         /// <summary>
         /// Total number of frame time samples collected.
@@ -107,6 +267,11 @@ namespace InfoPanel.FPS.Models
         /// Indicates whether monitoring is currently active.
         /// </summary>
         public bool IsMonitoring { get; set; }
+
+        /// <summary>
+        /// Current PresentMon service status.
+        /// </summary>
+        public string Status { get; set; } = "Not started";
 
         /// <summary>
         /// Timestamp of the last update.

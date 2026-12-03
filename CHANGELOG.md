@@ -1,5 +1,26 @@
 # CHANGELOG
 
+## v2.0.0 (December 3, 2026)
+
+- **Standalone in-process ETW capture**
+  - Removed the `PresentMonFps` NuGet package and its separate TraceEvent capture path.
+  - Added a persistent `TraceEventSession` owned by the plugin. The session is created at plugin startup and providers are enabled/disabled only while tracking, mirroring PresentMon 2.5+'s service lifecycle (`StartTraceW` at startup, `EnableTraceEx2` on tracking) to avoid starting a trace after anti-cheat is running.
+  - Captures `DxgKrnl` Present events and the `D3D9` Present provider directly. No PresentMon service, CLI, or other external process is required.
+
+- **Frame metrics**
+  - Per-swap-chain tracking so multi-swap-chain processes (browsers, overlays) do not inflate FPS or produce sub-millisecond outliers.
+  - FPS over the last second, frame time, 1% low, 0.1% low, average/min/max FPS.
+  - Sync interval from the Present event's `FlipInterval`, plus present flags.
+  - Existing sensor ids preserved; added `0.1% low`, `avg-fps`, `min-fps`, `max-fps`, `sync interval` and `status`.
+
+- **Build**
+  - Added `global.json` pinning the latest .NET SDK (11.0.100) and updated the release workflow to use it.
+  - The plugin still targets `net8.0-windows` because `InfoPanel.Plugins.dll` targets .NET 8.
+  - Uses `Microsoft.Diagnostics.Tracing.TraceEvent` 4.0.2.
+
+- **Known gap**
+  - GPU/CPU telemetry, present mode, frame generation, GPU busy/wait/time and display/GPU latency require PresentMon's `PresentData`/`ControlLib` analysis. They are not populated by the standalone core yet; the plan is a small native provider DLL built from Intel's MIT-licensed code (see `docs/PRESENTMON_STANDALONE.md`).
+
 ## v1.1.2 (October 13, 2025)
 
 - **Improved FPS Display Smoothing**

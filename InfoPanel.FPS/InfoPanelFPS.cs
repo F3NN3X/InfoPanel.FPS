@@ -6,10 +6,11 @@ using InfoPanel.Plugins;
 
 /*
  * Plugin: InfoPanel.FPS
- * Version: 1.1.2
+ * Version: 2.0.0
  * Author: F3NN3X
- * Description: An optimized InfoPanel plugin using PresentMonFps to monitor fullscreen app performance. Tracks FPS, frame time, 1% low FPS (99th percentile) over 1000 frames, window title, display resolution, refresh rate, and GPU name in the UI. Updates every 1 second with efficient event-driven detection, ensuring immediate startup, reset on closure, and proper metric clearing.
+ * Description: Standalone InfoPanel FPS plugin. It captures DxgKrnl/D3D9 Present events in-process with ETW (no PresentMon service or external process) and reports FPS, frame time, 1% / 0.1% lows, average/min/max FPS, sync interval and the existing display sensors.
  * Changelog (Recent):
+ *   - v2.0.0 (December 3, 2026): Replaced the PresentMonFps/TraceEvent wrapper with a standalone in-process ETW capture. The session is created at plugin startup (before games/anti-cheat) and providers are toggled only while tracking, mirroring PresentMon 2.5+'s service lifecycle. Adds per-swap-chain tracking, 1% / 0.1% lows, average/min/max FPS and sync interval.
  *   - v1.1.0 (September 19, 2025): Architectural refactoring and reliability improvements.
  *     - Major refactoring using C# best practices with service-based architecture.
  *     - Split monolithic code into dedicated services: PerformanceMonitoringService, WindowDetectionService, SystemInformationService, SensorManagementService.
@@ -54,7 +55,7 @@ namespace InfoPanel.FPS
             : base(
                 "fps-plugin",
                 "InfoPanel.FPS",
-                "Simple FPS plugin showing FPS, frame time, 1% low FPS, window title, resolution, and refresh rate using PresentMonFPS"
+                "Standalone FPS plugin using in-process ETW capture for FPS, frame time and lows"
             )
         {
             // Critical: Add early logging for debugging
@@ -62,7 +63,7 @@ namespace InfoPanel.FPS
             Console.WriteLine("=== InfoPanel.FPS Constructor Called ===");
 
             // Initialize services - in a real DI scenario, these would be injected
-            _performanceService = new PerformanceMonitoringService();
+            _performanceService = new EtwFpsMonitoringService();
             _windowDetectionService = new WindowDetectionService();
             _systemInfoService = new SystemInformationService();
             _sensorService = new SensorManagementService();
@@ -94,6 +95,10 @@ namespace InfoPanel.FPS
                 Console.WriteLine("=== FpsPlugin Initialize() called ===");
 
                 _cancellationTokenSource = new CancellationTokenSource();
+
+                // Start the bundled PresentMon service now, at login, so its ETW session already
+                // exists before any game or anti-cheat starts.
+                _performanceService.Initialize();
 
                 // Initialize system information
                 _currentState.System = _systemInfoService.GetSystemInformation();
@@ -193,6 +198,7 @@ namespace InfoPanel.FPS
                 }
 
                 // Update sensors with current state
+                _currentState.Status = _performanceService.Status;
                 _sensorService.UpdateSensors(_currentState);
 
                 _currentState.LastUpdate = DateTime.Now;
@@ -414,6 +420,15 @@ namespace InfoPanel.FPS
             try
             {
                 _currentState.Performance = metrics;
+
+                // PresentMon introspection knows the actual adapter name; prefer it over WMI.
+                if (!string.IsNullOrWhiteSpace(metrics.GpuName)
+                    && !string.Equals(_currentState.System.GpuName, metrics.GpuName, StringComparison.Ordinal))
+                {
+                    _currentState.System.GpuName = metrics.GpuName;
+                    _sensorService.UpdateSystemSensors(_currentState.System);
+                }
+
                 _sensorService.UpdatePerformanceSensors(metrics);
                 
                 Console.WriteLine($"Performance metrics updated - FPS: {metrics.Fps:F1}, " +
