@@ -141,8 +141,8 @@ function Install-VcpkgDependencies {
     }
 }
 
-Install-VcpkgDependencies $sourceDir (Join-Path $sourceDir "vcpkg_installed\x64-windows-static")
-Install-VcpkgDependencies (Join-Path $sourceDir "IntelPresentMon\CommonUtilities") (Join-Path $sourceDir "IntelPresentMon\CommonUtilities\vcpkg_installed\x64-windows-static")
+Install-VcpkgDependencies $sourceDir (Join-Path $sourceDir "vcpkg_installed")
+Install-VcpkgDependencies (Join-Path $sourceDir "IntelPresentMon\CommonUtilities") (Join-Path $sourceDir "IntelPresentMon\CommonUtilities\vcpkg_installed")
 
 Write-Host "PresentMon source: $sourceDir"
 Write-Host "vcpkg: $vcpkgDir"
