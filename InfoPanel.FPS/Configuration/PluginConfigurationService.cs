@@ -68,6 +68,7 @@ namespace InfoPanel.FPS.Configuration
                 $"KeepCapturingInBackground={configuration.KeepCapturingInBackground}, " +
                 $"KeepTrackedAppWhileRunning={configuration.KeepTrackedAppWhileRunning}, " +
                 $"EnableFrameTypeProvider={configuration.EnableFrameTypeProvider}, " +
+                $"AdvancedMode={configuration.AdvancedMode}, " +
                 $"EnableCsvLog={configuration.EnableCsvLog}, " +
                 $"CsvLogPath='{configuration.CsvLogPath}', " +
                 $"DebugLog={configuration.DebugLog}, " +

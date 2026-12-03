@@ -101,6 +101,12 @@ extern "C" {
     /* Enables or disables the Intel-PresentMon frame-type provider before tracking. */
     IPM_API int ipm_set_frame_type_enabled(int enabled);
 
+    /*
+     * Enables advanced metric providers (input, GPU video and D3D12 shader compiles).
+     * Call before ipm_initialize. Core present/display/GPU analysis is always enabled.
+     */
+    IPM_API int ipm_set_advanced_mode(int enabled);
+
     /* Returns 0 on success. The session is created here and kept alive. */
     IPM_API int ipm_initialize(const wchar_t* session_name);
 

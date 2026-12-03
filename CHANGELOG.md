@@ -9,7 +9,10 @@
   - Both paths create the ETW session at plugin startup and enable/disable providers only while tracking, mirroring PresentMon 2.5+'s service lifecycle (`StartTraceW` at startup, `EnableTraceEx2` on tracking) to avoid starting a trace after anti-cheat is running.
   - No PresentMon service, CLI, or other external process is required.
   - The managed/native ABI is guarded at load with exported struct sizes, so a stale `infopanel-presentmon.dll` fails with a clear error instead of corrupting memory.
-  - Optional provider tracking (Intel-PresentMon/PCL, input, GPU video, D3D12 shader compiles) is enabled with a three-level fallback; the debug log records `providers=full`, `core+extended` or `core`.
+  - Optional provider tracking (Intel-PresentMon/PCL, input, GPU video, D3D12 shader compiles) is enabled with a three-level fallback; the debug log records `providers=standard`, `providers=advanced`, `core+extended` or `core`.
+  - `AdvancedMode` controls the conditional sensor groups and their providers. Standard mode registers 72 sensors; advanced mode registers 86. Changing it requires an InfoPanel restart.
+  - A direct in-process NVML supplement fills fields the ControlLib providers miss: fan percent/RPM, board/card power, power percent, 3D/compute utilization, memory effective clock/bandwidth and throttle reasons. GPU voltage, memory power/voltage, per-direction memory bandwidth and memory/VR temperature remain unavailable when the driver's NVML does not expose them.
+  - README and the processing docs include a "why some values are zero" table so users can distinguish unavailable metrics from capture failures.
 
 - **Tracking**
   - Sticky capture keeps the tracked game while it is running, even when another fullscreen app is in the foreground.
@@ -44,7 +47,7 @@
 
 - **Known gaps**
   - Optional metrics depend on provider support: PC latency needs NVIDIA PCL, input-to-photon needs input tracking, video busy needs GPU video tracking, PSO compiles need D3D12 shader-compile tracking, and instrumented timings need app instrumentation. Values stay empty when unavailable.
-  - GPU telemetry is vendor- and driver-dependent. On NVIDIA, for example, voltage, card power, VR/memory temperature, fan percent, the 3D/media split and throttle flags are not exposed by the driver APIs and remain zero.
+  - GPU telemetry is vendor- and driver-dependent. Direct NVML fills fan percent/RPM, board power, the 3D/compute split, memory effective clock/bandwidth and throttle reasons, but this RTX 5090/driver still does not expose GPU voltage, memory power/voltage, per-direction memory bandwidth or memory/VR temperature through NVML. Those stay zero.
   - Frame generation requires the Intel-PresentMon instrumentation provider; without it the frame type falls back to "Not available".
 
 ## v1.1.2 (October 13, 2025)

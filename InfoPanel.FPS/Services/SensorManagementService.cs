@@ -294,8 +294,6 @@ namespace InfoPanel.FPS.Services
             AddMetricSensor(SensorConstants.DisplayedFrameTimeSensorId, SensorConstants.DisplayedFrameTimeSensorDisplayName, SensorConstants.FrameTimeUnit, m => m.DisplayedFrameTimeMs);
             AddMetricSensor(SensorConstants.CpuTimeSensorId, SensorConstants.CpuTimeSensorDisplayName, SensorConstants.FrameTimeUnit, m => m.CpuTimeMs);
             AddMetricSensor(SensorConstants.GpuDurationSensorId, SensorConstants.GpuDurationSensorDisplayName, SensorConstants.FrameTimeUnit, m => m.GpuDurationMs);
-            AddMetricSensor(SensorConstants.VideoBusySensorId, SensorConstants.VideoBusySensorDisplayName, SensorConstants.FrameTimeUnit, m => m.VideoBusyMs);
-            AddMetricSensor(SensorConstants.VideoDurationSensorId, SensorConstants.VideoDurationSensorDisplayName, SensorConstants.FrameTimeUnit, m => m.VideoDurationMs);
             AddMetricSensor(SensorConstants.PresentToDisplayLatencySensorId, SensorConstants.PresentToDisplayLatencySensorDisplayName, SensorConstants.FrameTimeUnit, m => m.PresentToDisplayLatencyMs);
             AddMetricSensor(SensorConstants.DisplayedTimeSensorId, SensorConstants.DisplayedTimeSensorDisplayName, SensorConstants.FrameTimeUnit, m => m.DisplayedTimeMs);
             AddMetricSensor(SensorConstants.RenderLatencySensorId, SensorConstants.RenderLatencySensorDisplayName, SensorConstants.FrameTimeUnit, m => m.RenderLatencyMs);
@@ -303,20 +301,28 @@ namespace InfoPanel.FPS.Services
             AddMetricSensor(SensorConstants.ReadyToDisplayLatencySensorId, SensorConstants.ReadyToDisplayLatencySensorDisplayName, SensorConstants.FrameTimeUnit, m => m.ReadyToDisplayLatencyMs);
             AddMetricSensor(SensorConstants.PresentApiSensorId, SensorConstants.PresentApiSensorDisplayName, SensorConstants.FrameTimeUnit, m => m.PresentApiMs);
             AddMetricSensor(SensorConstants.PcLatencySensorId, SensorConstants.PcLatencySensorDisplayName, SensorConstants.FrameTimeUnit, m => m.PcLatencyMs);
-            AddMetricSensor(SensorConstants.ClickToPhotonSensorId, SensorConstants.ClickToPhotonSensorDisplayName, SensorConstants.FrameTimeUnit, m => m.ClickToPhotonLatencyMs);
-            AddMetricSensor(SensorConstants.AllInputPhotonSensorId, SensorConstants.AllInputPhotonSensorDisplayName, SensorConstants.FrameTimeUnit, m => m.AllInputPhotonLatencyMs);
-            AddMetricSensor(SensorConstants.InstrumentedInputTimeSensorId, SensorConstants.InstrumentedInputTimeSensorDisplayName, SensorConstants.FrameTimeUnit, m => m.InstrumentedInputTimeMs);
-            AddMetricSensor(SensorConstants.InstrumentedLatencySensorId, SensorConstants.InstrumentedLatencySensorDisplayName, SensorConstants.FrameTimeUnit, m => m.InstrumentedLatencyMs);
-            AddMetricSensor(SensorConstants.InstrumentedRenderLatencySensorId, SensorConstants.InstrumentedRenderLatencySensorDisplayName, SensorConstants.FrameTimeUnit, m => m.InstrumentedRenderLatencyMs);
-            AddMetricSensor(SensorConstants.InstrumentedSleepSensorId, SensorConstants.InstrumentedSleepSensorDisplayName, SensorConstants.FrameTimeUnit, m => m.InstrumentedSleepMs);
-            AddMetricSensor(SensorConstants.InstrumentedGpuLatencySensorId, SensorConstants.InstrumentedGpuLatencySensorDisplayName, SensorConstants.FrameTimeUnit, m => m.InstrumentedGpuLatencyMs);
             AddMetricSensor(SensorConstants.BetweenSimStartSensorId, SensorConstants.BetweenSimStartSensorDisplayName, SensorConstants.FrameTimeUnit, m => m.BetweenSimulationStartMs);
-            AddMetricSensor(SensorConstants.AnimationTimeSensorId, SensorConstants.AnimationTimeSensorDisplayName, SensorConstants.FrameTimeUnit, m => m.AnimationTimeMs);
             AddMetricSensor(SensorConstants.FlipDelaySensorId, SensorConstants.FlipDelaySensorDisplayName, SensorConstants.FrameTimeUnit, m => m.FlipDelayMs);
-            AddMetricSensor(SensorConstants.SinceInputSensorId, SensorConstants.SinceInputSensorDisplayName, SensorConstants.FrameTimeUnit, m => m.SinceInputMs);
-            AddMetricSensor(SensorConstants.PsoCompileCountSensorId, SensorConstants.PsoCompileCountSensorDisplayName, SensorConstants.CountUnit, m => m.PsoCompileCount);
-            AddMetricSensor(SensorConstants.PsoCompileTimeSensorId, SensorConstants.PsoCompileTimeSensorDisplayName, SensorConstants.FrameTimeUnit, m => m.PsoCompileTimeMs);
-            AddMetricSensor(SensorConstants.PsoCompileBusySensorId, SensorConstants.PsoCompileBusySensorDisplayName, SensorConstants.PercentUnit, m => m.PsoCompileBusyPercent);
+
+            if (_configuration.Current.AdvancedMode)
+            {
+                // Conditional metrics. These are only meaningful when the title emits the
+                // matching PresentMon provider events or uses the relevant engine.
+                AddMetricSensor(SensorConstants.VideoBusySensorId, SensorConstants.VideoBusySensorDisplayName, SensorConstants.FrameTimeUnit, m => m.VideoBusyMs);
+                AddMetricSensor(SensorConstants.VideoDurationSensorId, SensorConstants.VideoDurationSensorDisplayName, SensorConstants.FrameTimeUnit, m => m.VideoDurationMs);
+                AddMetricSensor(SensorConstants.ClickToPhotonSensorId, SensorConstants.ClickToPhotonSensorDisplayName, SensorConstants.FrameTimeUnit, m => m.ClickToPhotonLatencyMs);
+                AddMetricSensor(SensorConstants.AllInputPhotonSensorId, SensorConstants.AllInputPhotonSensorDisplayName, SensorConstants.FrameTimeUnit, m => m.AllInputPhotonLatencyMs);
+                AddMetricSensor(SensorConstants.InstrumentedInputTimeSensorId, SensorConstants.InstrumentedInputTimeSensorDisplayName, SensorConstants.FrameTimeUnit, m => m.InstrumentedInputTimeMs);
+                AddMetricSensor(SensorConstants.InstrumentedLatencySensorId, SensorConstants.InstrumentedLatencySensorDisplayName, SensorConstants.FrameTimeUnit, m => m.InstrumentedLatencyMs);
+                AddMetricSensor(SensorConstants.InstrumentedRenderLatencySensorId, SensorConstants.InstrumentedRenderLatencySensorDisplayName, SensorConstants.FrameTimeUnit, m => m.InstrumentedRenderLatencyMs);
+                AddMetricSensor(SensorConstants.InstrumentedSleepSensorId, SensorConstants.InstrumentedSleepSensorDisplayName, SensorConstants.FrameTimeUnit, m => m.InstrumentedSleepMs);
+                AddMetricSensor(SensorConstants.InstrumentedGpuLatencySensorId, SensorConstants.InstrumentedGpuLatencySensorDisplayName, SensorConstants.FrameTimeUnit, m => m.InstrumentedGpuLatencyMs);
+                AddMetricSensor(SensorConstants.SinceInputSensorId, SensorConstants.SinceInputSensorDisplayName, SensorConstants.FrameTimeUnit, m => m.SinceInputMs);
+                AddMetricSensor(SensorConstants.PsoCompileCountSensorId, SensorConstants.PsoCompileCountSensorDisplayName, SensorConstants.CountUnit, m => m.PsoCompileCount);
+                AddMetricSensor(SensorConstants.PsoCompileTimeSensorId, SensorConstants.PsoCompileTimeSensorDisplayName, SensorConstants.FrameTimeUnit, m => m.PsoCompileTimeMs);
+                AddMetricSensor(SensorConstants.PsoCompileBusySensorId, SensorConstants.PsoCompileBusySensorDisplayName, SensorConstants.PercentUnit, m => m.PsoCompileBusyPercent);
+                AddMetricSensor(SensorConstants.AnimationTimeSensorId, SensorConstants.AnimationTimeSensorDisplayName, SensorConstants.FrameTimeUnit, m => m.AnimationTimeMs);
+            }
 
             AddMetricSensor(SensorConstants.GpuCardPowerSensorId, SensorConstants.GpuCardPowerSensorDisplayName, SensorConstants.PowerUnit, m => m.GpuCardPowerWatts);
             AddMetricSensor(SensorConstants.GpuPowerLimitSensorId, SensorConstants.GpuPowerLimitSensorDisplayName, SensorConstants.PowerUnit, m => m.GpuPowerLimitWatts);

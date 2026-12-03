@@ -69,6 +69,7 @@ namespace
     std::atomic<bool> g_running{ false };
     std::atomic<uint32_t> g_targetPid{ 0 };
     std::atomic<bool> g_trackFrameType{ true };
+    std::atomic<bool> g_advancedMode{ false };
     const char* g_providerMode = "not started";
 
     void SetError(const std::string& message)
@@ -427,6 +428,12 @@ extern "C"
         return 0;
     }
 
+    int ipm_set_advanced_mode(int enabled)
+    {
+        g_advancedMode.store(enabled != 0);
+        return 0;
+    }
+
      int ipm_initialize(const wchar_t* sessionName)
     {
         std::lock_guard<std::mutex> lock(g_apiMutex);
@@ -446,14 +453,14 @@ extern "C"
             g_consumer->mFilteredProcessIds = false;
             g_consumer->mTrackDisplay = true;
             g_consumer->mTrackGPU = true;
-            g_consumer->mTrackGPUVideo = true;
-            g_consumer->mTrackInput = true;
+            g_consumer->mTrackGPUVideo = g_advancedMode.load();
+            g_consumer->mTrackInput = g_advancedMode.load();
             // Match PresentMon's normal provider set. The frame-type provider can be
             // disabled from the plugin configuration when a title blocks it.
             g_consumer->mTrackFrameType = true;
-            g_consumer->mTrackAppTiming = true;
+            g_consumer->mTrackAppTiming = g_advancedMode.load();
             g_consumer->mTrackPcLatency = true;
-            g_consumer->mTrackD3D12ShaderCompilation = true;
+            g_consumer->mTrackD3D12ShaderCompilation = g_advancedMode.load();
             g_consumer->SetProviderToggleMode(true);
 
             g_traceSession = std::make_unique<PMTraceSession>();
@@ -523,11 +530,11 @@ extern "C"
         if (g_consumer)
         {
             g_consumer->mTrackFrameType = g_trackFrameType.load();
-            g_consumer->mTrackAppTiming = true;
+            g_consumer->mTrackAppTiming = g_advancedMode.load();
             g_consumer->mTrackPcLatency = true;
-            g_consumer->mTrackGPUVideo = true;
-            g_consumer->mTrackInput = true;
-            g_consumer->mTrackD3D12ShaderCompilation = true;
+            g_consumer->mTrackGPUVideo = g_advancedMode.load();
+            g_consumer->mTrackInput = g_advancedMode.load();
+            g_consumer->mTrackD3D12ShaderCompilation = g_advancedMode.load();
             g_consumer->ResetPresentTrackingData(true);
             g_consumer->SetEventProcessingEnabled(true);
         }
@@ -535,7 +542,7 @@ extern "C"
         auto status = g_traceSession->StartProviders();
         if (status == ERROR_SUCCESS)
         {
-            g_providerMode = "full";
+            g_providerMode = g_advancedMode.load() ? "advanced" : "standard";
         }
         else
         {

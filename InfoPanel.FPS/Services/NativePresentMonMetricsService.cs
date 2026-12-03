@@ -26,6 +26,8 @@ namespace InfoPanel.FPS.Services
         private readonly string _dllPath;
 
         private PresentMonDataNative? _native;
+        private NvmlTelemetryReader? _nvml;
+        private bool _nvmlUnavailableLogged;
         private CancellationTokenSource? _pollCts;
         private Task? _pollTask;
         private uint _currentPid;
@@ -49,6 +51,12 @@ namespace InfoPanel.FPS.Services
         /// because some anti-cheat titles block that provider.
         /// </summary>
         public bool EnableFrameTypeProvider { get; set; }
+
+        /// <summary>
+        /// Enables the optional input, GPU video and D3D12 shader-compile providers.
+        /// Must be set before Initialize; changing it requires a plugin restart.
+        /// </summary>
+        public bool AdvancedMode { get; set; }
 
         public bool IsMonitoring { get; private set; }
         public bool IsAvailable => _native != null && _initialized;
@@ -91,8 +99,9 @@ namespace InfoPanel.FPS.Services
             {
                 _native = new PresentMonDataNative(_dllPath);
                 _native.SetFrameTypeEnabled(EnableFrameTypeProvider);
-                Console.WriteLine($"NativePresentMonMetricsService: frame-type provider {(EnableFrameTypeProvider ? "enabled" : "disabled")}");
-                PluginDebugLog.Write($"Native init: dll={_dllPath}, frameType={EnableFrameTypeProvider}");
+                _native.SetAdvancedMode(AdvancedMode);
+                Console.WriteLine($"NativePresentMonMetricsService: frame-type provider {(EnableFrameTypeProvider ? "enabled" : "disabled")}, advanced mode {(AdvancedMode ? "enabled" : "disabled")}");
+                PluginDebugLog.Write($"Native init: dll={_dllPath}, frameType={EnableFrameTypeProvider}, advanced={AdvancedMode}");
                 var rc = _native.Initialize(SessionName);
                 PluginDebugLog.Write($"Native init result: rc={rc}, error='{_native.LastError()}', status={_status}");
                 if (rc != 0)
@@ -241,6 +250,23 @@ namespace InfoPanel.FPS.Services
                     if (secondBoundary)
                     {
                         native.PollTelemetry(out _telemetry);
+
+                        if (_nvml == null)
+                        {
+                            _nvml = NvmlTelemetryReader.TryCreate();
+                            if (_nvml != null)
+                            {
+                                PluginDebugLog.Write("NVML supplement: available");
+                                Console.WriteLine("NativePresentMonMetricsService: NVML telemetry supplement active");
+                            }
+                            else if (!_nvmlUnavailableLogged)
+                            {
+                                _nvmlUnavailableLogged = true;
+                                PluginDebugLog.Write("NVML supplement: unavailable");
+                            }
+                        }
+
+                        _nvml?.Poll(ref _telemetry);
                         ConfigureCsvLog();
                     }
 
@@ -514,6 +540,8 @@ namespace InfoPanel.FPS.Services
             }
 
             _initialized = false;
+            _nvml?.Dispose();
+            _nvml = null;
             _csvLogger.Dispose();
         }
     }

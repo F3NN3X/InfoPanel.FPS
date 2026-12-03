@@ -28,6 +28,7 @@ namespace InfoPanel.FPS.Configuration
         public bool KeepCapturingInBackground { get; }
         public bool KeepTrackedAppWhileRunning { get; }
         public bool EnableFrameTypeProvider { get; }
+        public bool AdvancedMode { get; }
         public bool EnableCsvLog { get; }
         public string CsvLogPath { get; }
         public bool DebugLog { get; }
@@ -39,6 +40,7 @@ namespace InfoPanel.FPS.Configuration
             bool keepCapturingInBackground,
             bool keepTrackedAppWhileRunning,
             bool enableFrameTypeProvider,
+            bool advancedMode,
             bool enableCsvLog,
             string csvLogPath,
             bool debugLog,
@@ -49,6 +51,7 @@ namespace InfoPanel.FPS.Configuration
             KeepCapturingInBackground = keepCapturingInBackground;
             KeepTrackedAppWhileRunning = keepTrackedAppWhileRunning;
             EnableFrameTypeProvider = enableFrameTypeProvider;
+            AdvancedMode = advancedMode;
             EnableCsvLog = enableCsvLog;
             CsvLogPath = csvLogPath;
             DebugLog = debugLog;
@@ -99,6 +102,7 @@ namespace InfoPanel.FPS.Configuration
             bool keepCapturingInBackground = ParseBool(Get("KeepCapturingInBackground"), true);
             bool keepTrackedAppWhileRunning = ParseBool(Get("KeepTrackedAppWhileRunning"), true);
             bool enableFrameTypeProvider = ParseBool(Get("EnableFrameTypeProvider"), true);
+            bool advancedMode = ParseBool(Get("AdvancedMode"), false);
             bool enableCsvLog = ParseBool(Get("EnableCsvLog"), false);
 
             string? csvLogPathValue = Get("CsvLogPath");
@@ -122,6 +126,7 @@ namespace InfoPanel.FPS.Configuration
                 keepCapturingInBackground,
                 keepTrackedAppWhileRunning,
                 enableFrameTypeProvider,
+                advancedMode,
                 enableCsvLog,
                 csvLogPath,
                 debugLog,
@@ -137,6 +142,7 @@ namespace InfoPanel.FPS.Configuration
                 keepCapturingInBackground: true,
                 keepTrackedAppWhileRunning: true,
                 enableFrameTypeProvider: true,
+                advancedMode: false,
                 enableCsvLog: false,
                 csvLogPath: DefaultCsvLogPath,
                 debugLog: true,

@@ -36,6 +36,7 @@ namespace InfoPanel.FPS.Services
         public void Initialize()
         {
             _native.EnableFrameTypeProvider = _configuration.Current.EnableFrameTypeProvider;
+            _native.AdvancedMode = _configuration.Current.AdvancedMode;
             _native.Initialize();
             if (_native.IsAvailable)
             {

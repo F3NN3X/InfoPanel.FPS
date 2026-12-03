@@ -140,6 +140,9 @@ namespace InfoPanel.FPS.Native
         private delegate int IpmSetFrameTypeEnabled(int enabled);
 
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        private delegate int IpmSetAdvancedMode(int enabled);
+
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
         private delegate int IpmInitialize([MarshalAs(UnmanagedType.LPWStr)] string sessionName);
 
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
@@ -168,6 +171,7 @@ namespace InfoPanel.FPS.Native
 
         private IntPtr _module;
         private readonly IpmSetFrameTypeEnabled _setFrameTypeEnabled;
+        private readonly IpmSetAdvancedMode _setAdvancedMode;
         private readonly IpmInitialize _initialize;
         private readonly IpmStartTracking _startTracking;
         private readonly IpmStopTracking _stopTracking;
@@ -186,6 +190,7 @@ namespace InfoPanel.FPS.Native
 
             _module = NativeLibrary.Load(dllPath);
             _setFrameTypeEnabled = Bind<IpmSetFrameTypeEnabled>("ipm_set_frame_type_enabled");
+            _setAdvancedMode = Bind<IpmSetAdvancedMode>("ipm_set_advanced_mode");
             _initialize = Bind<IpmInitialize>("ipm_initialize");
             _startTracking = Bind<IpmStartTracking>("ipm_start_tracking");
             _stopTracking = Bind<IpmStopTracking>("ipm_stop_tracking");
@@ -216,6 +221,7 @@ namespace InfoPanel.FPS.Native
         }
 
         public int SetFrameTypeEnabled(bool enabled) => _setFrameTypeEnabled(enabled ? 1 : 0);
+        public int SetAdvancedMode(bool enabled) => _setAdvancedMode(enabled ? 1 : 0);
         public int Initialize(string sessionName) => _initialize(sessionName);
         public int StartTracking(uint processId) => _startTracking(processId);
         public int StopTracking(uint processId) => _stopTracking(processId);

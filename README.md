@@ -61,7 +61,11 @@ Both paths create the ETW session once at plugin startup. Providers are enabled 
 * Memory power and voltage.
 * Overvoltage percent and every throttle-limit flag (combined into a text sensor).
 
-All telemetry is capability-gated per vendor provider (NVAPI/NVML/ADL/IGCL/WMI); unsupported values stay at zero.
+All telemetry is capability-gated per vendor provider (NVAPI/NVML/ADL/IGCL/WMI); unsupported values stay at zero. A direct in-process NVML supplement fills fan percent/RPM, board power, the 3D/compute split, memory effective clock/bandwidth and throttle reasons when the ControlLib providers do not.
+
+### Advanced mode
+
+`AdvancedMode=false` (default) exposes the standard 72-sensor set. `AdvancedMode=true` adds 14 conditional sensors and enables the matching PresentMon providers: instrumented timings, PSO compiles, input latency, video engine timing and the animation clock. The advanced values depend entirely on the title/driver; see [Why some values are zero](#why-some-values-are-zero). Changing the setting requires an InfoPanel restart.
 
 ### Logging
 
@@ -113,6 +117,7 @@ The plugin works with InfoPanel's stock plugin loader. The main assembly does no
 | `KeepCapturingInBackground` | bool | `true` | `true` keeps updating when the tracked game is alt-tabbed but still running. `false` stops as soon as it loses foreground focus. |
 | `KeepTrackedAppWhileRunning` | bool | `true` | `true` keeps the tracked game when another fullscreen app comes to the foreground, as long as the game process is alive. `false` switches to the new foreground app immediately. The no-frames handover still applies when the tracked app has never presented. |
 | `EnableFrameTypeProvider` | bool | `true` | Enables the Intel-PresentMon frame-type provider. Set to `false` for a title that blocks it; the frame-type sensor then reports `Not available`. |
+| `AdvancedMode` | bool | `false` | `true` exposes the 14 conditional sensors (instrumented timings, PSO compiles, input latency, video engine timing) and enables their PresentMon providers. `false` keeps the standard 72-sensor set. Requires an InfoPanel restart when changed. |
 | `EnableCsvLog` | bool | `false` | Writes one CSV row per PresentMon frame. See [CSV logging](#csv-logging). |
 | `CsvLogPath` | path | `InfoPanel.FPS-frames.csv` | CSV file name. Relative paths resolve from the plugin folder; absolute paths are used as-is. An empty value uses the default file name. |
 | `DebugLog` | bool | `true` | Writes capture diagnostics to `InfoPanel.FPS-debug.log` next to the plugin DLL. See [Debug log](#debug-log). |
@@ -152,7 +157,7 @@ The log is useful when a game produces no data: verify that the target window wa
 
 ## Sensors
 
-The `FPS` container registers 86 sensors. Existing IDs are preserved for dashboard compatibility; new sensors are appended.
+The `FPS` container registers **72 sensors** in the standard set, or **86** with `AdvancedMode=true`. Existing IDs are preserved for dashboard compatibility; new sensors are appended. Rows marked **(advanced)** only exist when `AdvancedMode=true`.
 
 ### Frame rate and frame time
 
@@ -175,7 +180,7 @@ The `FPS` container registers 86 sensors. Existing IDs are preserved for dashboa
 |---|---|---|
 | `cpu busy`, `cpu wait`, `cpu time` | ms | PresentData |
 | `gpu busy`, `gpu wait`, `gpu time`, `gpu duration` | ms | PresentData |
-| `video busy`, `video duration` | ms | PresentData with GPU video tracking |
+| `video busy`, `video duration` **(advanced)** | ms | PresentData with GPU video tracking |
 
 ### Latency and frame pacing
 
@@ -184,12 +189,15 @@ The `FPS` container registers 86 sensors. Existing IDs are preserved for dashboa
 | `display latency`, `gpu latency` | ms | PresentData |
 | `render latency`, `render start latency`, `ready to display` | ms | PresentData |
 | `present to display`, `displayed time`, `present api` | ms | PresentData |
-| `pc latency`, `click to photon`, `all input photon`, `since input` | ms | PresentData (NVIDIA PCL / input tracking when available) |
-| `instrumented input`, `instrumented latency`, `instrumented render latency`, `instrumented sleep`, `instrumented gpu latency`, `between simulation start` | ms | PresentData app timing when available |
-| `animation error`, `animation time`, `flip delay` | ms | PresentData |
-| `pso compile count` | count | PresentMon D3D12 shader-compile tracking |
-| `pso compile time` | ms | PresentMon D3D12 shader-compile tracking |
-| `pso compile busy` | % | PresentMon D3D12 shader-compile tracking |
+| `pc latency` | ms | PresentData (NVIDIA PCL) |
+| `click to photon`, `all input photon`, `since input` **(advanced)** | ms | PresentData input tracking when available |
+| `instrumented input`, `instrumented latency`, `instrumented render latency`, `instrumented sleep`, `instrumented gpu latency` **(advanced)** | ms | PresentData app timing when available |
+| `between simulation start` | ms | PresentData |
+| `animation error`, `flip delay` | ms | PresentData |
+| `animation time` **(advanced)** | ms | PresentData app timing (session-relative animation clock) |
+| `pso compile count` **(advanced)** | count | PresentMon D3D12 shader-compile tracking |
+| `pso compile time` **(advanced)** | ms | PresentMon D3D12 shader-compile tracking |
+| `pso compile busy` **(advanced)** | % | PresentMon D3D12 shader-compile tracking |
 
 ### Classification
 
@@ -204,25 +212,25 @@ The `FPS` container registers 86 sensors. Existing IDs are preserved for dashboa
 
 | Id | Unit | Source |
 |---|---|---|
-| `gpu power`, `gpu card power`, `gpu power limit` | W | PresentMon ControlLib telemetry |
-| `gpu power percent` | % | PresentMon ControlLib telemetry |
-| `gpu voltage` | V | PresentMon ControlLib telemetry |
-| `gpu clock`, `gpu effective clock` | MHz | PresentMon ControlLib telemetry |
-| `gpu temperature`, `gpu vr temperature` | °C | PresentMon ControlLib telemetry |
-| `gpu temperature percent` | % | PresentMon ControlLib telemetry |
-| `gpu utilization`, `gpu render utilization`, `gpu media utilization` | % | PresentMon ControlLib telemetry |
-| `gpu fan` | % | PresentMon ControlLib telemetry |
-| `gpu fan rpm` | RPM | PresentMon ControlLib telemetry |
-| `gpu memory used`, `gpu memory total` | MB | PresentMon ControlLib telemetry |
-| `gpu memory utilization` | % | PresentMon ControlLib telemetry |
-| `gpu memory temperature` | °C | PresentMon ControlLib telemetry |
-| `gpu memory power` | W | PresentMon ControlLib telemetry |
-| `gpu memory voltage` | V | PresentMon ControlLib telemetry |
-| `gpu memory clock`, `gpu memory effective clock` | MHz | PresentMon ControlLib telemetry |
-| `gpu memory effective bandwidth`, `gpu memory max bandwidth` | Gbps | PresentMon ControlLib telemetry |
-| `gpu memory write bandwidth`, `gpu memory read bandwidth` | Gbps | PresentMon ControlLib telemetry |
-| `gpu overvoltage` | % | PresentMon ControlLib telemetry |
-| `gpu limit` | text | PresentMon ControlLib throttle-limit flags |
+| `gpu power`, `gpu card power`, `gpu power limit` | W | PresentMon ControlLib + direct NVML supplement |
+| `gpu power percent` | % | Computed from NVML power / enforced limit |
+| `gpu voltage` | V | Not exposed by NVML; stays zero |
+| `gpu clock`, `gpu effective clock` | MHz | PresentMon ControlLib + NVML SM clock |
+| `gpu temperature`, `gpu vr temperature` | °C | PresentMon ControlLib; NVML thermal targets when available |
+| `gpu temperature percent` | % | PresentMon ControlLib |
+| `gpu utilization`, `gpu render utilization`, `gpu media utilization` | % | PresentMon ControlLib + direct NVML 3D/compute split |
+| `gpu fan` | % | Direct NVML fan speed |
+| `gpu fan rpm` | RPM | Direct NVML fan RPM |
+| `gpu memory used`, `gpu memory total` | MB | PresentMon ControlLib + NVML memory info |
+| `gpu memory utilization` | % | PresentMon ControlLib + NVML |
+| `gpu memory temperature` | °C | NVML thermal memory target when the driver exposes it |
+| `gpu memory power` | W | Not exposed by NVML; stays zero |
+| `gpu memory voltage` | V | Not exposed by NVML; stays zero |
+| `gpu memory clock`, `gpu memory effective clock` | MHz | PresentMon ControlLib + NVML |
+| `gpu memory effective bandwidth`, `gpu memory max bandwidth` | Gbps | Computed from NVML memory clock and bus width |
+| `gpu memory write bandwidth`, `gpu memory read bandwidth` | Gbps | Not exposed by NVML; stays zero |
+| `gpu overvoltage` | % | PresentMon ControlLib |
+| `gpu limit` | text | PresentMon ControlLib + NVML throttle reasons |
 
 ### Display and status
 
@@ -234,7 +242,22 @@ The `FPS` container registers 86 sensors. Existing IDs are preserved for dashboa
 | `gpu-name` | text | WMI / PresentData |
 | `status` | text | Capture state |
 
-Optional PresentMon fields (PC latency, input-to-photon, instrumented timings, video busy, PSO compiles) stay empty until the title and provider supply them. Unsupported GPU telemetry stays at zero. On NVIDIA, for example, voltage, card power, VR/memory temperature, fan percent, the 3D/media split and throttle flags are not exposed by the driver APIs and remain zero.
+### Why some values are zero
+
+Numeric sensors report `0` when PresentMon or the driver does not supply the metric. This is expected for the following groups:
+
+| Group | Why it is zero | How to get it |
+|---|---|---|
+| `instrumented input`, `instrumented latency`, `instrumented render latency`, `instrumented sleep`, `instrumented gpu latency`, `animation time` | These need the game to emit Intel-PresentMon **app timing** events. Many titles, including Battlefield 6, do not. | Only the game can supply app timing; `mTrackAppTiming` is already enabled when `AdvancedMode=true`. |
+| `pso compile count`, `pso compile time`, `pso compile busy` | Non-zero only while D3D12 is compiling pipeline state objects. Steady-state play after shader warm-up is normally 0. | `AdvancedMode=true`; check a first launch or level load with a cleared shader cache. |
+| `click to photon`, `all input photon`, `since input` | Input tracking is enabled, but titles using raw input may not produce the Win32k events PresentMon correlates. No clicks in the selected window also gives 0. | `AdvancedMode=true`; `pc latency` is the useful input-to-display metric when NVIDIA PCL is available. |
+| `video busy`, `video duration` | The title is not using GPU video encode/decode engines. | Use a video/streaming workload to populate these. |
+| `gpu voltage`, `gpu memory power`, `gpu memory voltage`, `gpu memory write bandwidth`, `gpu memory read bandwidth`, `gpu overvoltage`, `gpu temperature percent` | The public NVML/NVAPI APIs do not expose these on the RTX 5090 driver. | No plugin flag can add them. Some vendor tools use undocumented paths. |
+| `gpu memory temperature`, `gpu vr temperature` | NVML on this driver exposes only the GPU thermal sensor; memory/power-supply targets are absent. | Vendor-specific tools may read them, but NVML cannot. |
+
+Direct NVML is used to fill what the ControlLib providers miss: fan percent/RPM, board power/card power, power percent, the 3D/compute split, GPU memory clock/effective clock, computed memory bandwidth and throttle reasons. This does not require an extra process or nvidia-smi.
+
+The `AdvancedMode=false` standard set deliberately omits the 14 conditional sensors listed with **(advanced)** above. `AdvancedMode=true` adds them and enables the matching PresentMon providers; changing it requires an InfoPanel restart.
 
 ## Build
 
@@ -267,7 +290,10 @@ Manual `workflow_dispatch` runs build and upload the artifact without creating a
 ## Troubleshooting
 
 * **No data for a game:** open `InfoPanel.FPS-debug.log`. Check that `Target window:` appears, that `Native start result` has `rc=0`, and whether `Poll` reports non-zero `frames`.
-* **`providers=core` or `core+extended`:** the title or anti-cheat blocked an optional provider. Core FPS/frame-time data still works; PC latency, input-to-photon, video busy or PSO metrics may stay empty.
+* **`providers=standard` or `providers=advanced`:** the selected provider set started. `standard` is the normal mode; `advanced` includes input, GPU video, D3D12 shader-compile and app-timing providers.
+* **`providers=core` or `core+extended`:** the title or anti-cheat blocked an optional provider. Core FPS/frame-time data still works; advanced metrics may stay empty.
+* **Advanced rows are missing:** set `AdvancedMode=true` and restart InfoPanel. The standard set intentionally omits 14 conditional sensors.
+* **Advanced rows show 0:** see [Why some values are zero](#why-some-values-are-zero). The title/driver is not supplying that metric; no plugin flag can create it.
 * **CSV file is empty:** confirm `EnableCsvLog=true`, confirm the native provider is active, and check the debug log for `CSV log enabled`.
 * **Elevation:** if native initialization fails with an access error, run InfoPanel elevated or add the user to **Performance Log Users**.
 
