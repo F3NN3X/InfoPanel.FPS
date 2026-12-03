@@ -47,7 +47,7 @@ Both paths create the ETW session once at plugin startup. Providers are enabled 
 ### Classification
 
 * Present mode, display mode, graphics API, sync interval, present flags, tearing.
-* Frame type / frame generation from PresentMon: Intel XeFG and AMD AFMF in 2.6.0. Without the Intel-PresentMon provider the type is `Not available`; no config or module guessing is used. AMD FSR FG and NVIDIA DLSS frame types require a newer PresentMon source.
+* Frame type / frame generation from PresentMon: Intel XeFG and AMD AFMF in 2.6.0. PresentMon 2.6.0 does not report NVIDIA DLSS FG or AMD FSR FG; the current `main` branch adds AMD FSR FG but still has no NVIDIA DLSS FG frame type. ARC Raiders or any other DLSS FG title therefore shows `Not available` until PresentMon adds it. The plugin does not guess from configs or module names.
 
 ### GPU telemetry
 
@@ -294,6 +294,7 @@ Manual `workflow_dispatch` runs build and upload the artifact without creating a
 * **`providers=core` or `core+extended`:** the title or anti-cheat blocked an optional provider. Core FPS/frame-time data still works; advanced metrics may stay empty.
 * **Advanced rows are missing:** set `AdvancedMode=true` and restart InfoPanel. The standard set intentionally omits 14 conditional sensors.
 * **Advanced rows show 0:** see [Why some values are zero](#why-some-values-are-zero). The title/driver is not supplying that metric; no plugin flag can create it.
+* **Frame Gen says `Not available`:** frame generation is not disabled. PresentMon 2.6.0 has no NVIDIA DLSS FG frame type (and no AMD FSR FG until `main`), so DLSS FG titles such as ARC Raiders are reported as `Not available`. The plugin does not infer it from configs or modules.
 * **CSV file is empty:** confirm `EnableCsvLog=true`, confirm the native provider is active, and check the debug log for `CSV log enabled`.
 * **Elevation:** if native initialization fails with an access error, run InfoPanel elevated or add the user to **Performance Log Users**.
 

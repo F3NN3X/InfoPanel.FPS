@@ -32,7 +32,7 @@
   - Latency fields: present API, present-to-display, displayed time, render latency, render-start latency, ready-to-display, PC latency, click-to-photon, all-input-to-photon, instrumented timings, between-simulation-start and flip delay.
   - PSO compile count/time/busy percent from PresentMon's D3D12 shader-compile tracking.
   - Present mode, display mode, graphics API, sync interval, present flags, tearing and frame type.
-  - Frame generation labels from the Intel-PresentMon provider (Intel XeFG, AMD AFMF in PresentMon 2.6.0). When the provider is absent, the frame-type sensor reports `Not available`; no config or module guessing is used.
+  - Frame generation labels from the Intel-PresentMon provider (Intel XeFG, AMD AFMF in PresentMon 2.6.0). PresentMon 2.6.0 has no NVIDIA DLSS FG or AMD FSR FG frame type; `main` adds AMD FSR FG but still has no DLSS FG. DLSS FG titles therefore report `Not available` until PresentMon adds it. No config or module guessing is used.
   - PresentMon displayed FPS is exposed separately from presented FPS; application FPS uses PresentMon's CPU frame-time metric.
   - GPU telemetry from PresentMon's `ControlLib` providers (NVAPI/NVML/ADL/IGCL/WMI): power, card power, power limit, voltage, temperature, VR temperature, clock, effective clock, utilization, 3D/compute and media utilization, fan RPM/percent, memory used/total/utilization/temperature/clock/bandwidth, power/temperature/overvoltage percentages and throttle-limit flags, all in the same native DLL.
   - Existing sensor ids preserved; new sensors were appended for every added metric.
@@ -48,7 +48,7 @@
 - **Known gaps**
   - Optional metrics depend on provider support: PC latency needs NVIDIA PCL, input-to-photon needs input tracking, video busy needs GPU video tracking, PSO compiles need D3D12 shader-compile tracking, and instrumented timings need app instrumentation. Values stay empty when unavailable.
   - GPU telemetry is vendor- and driver-dependent. Direct NVML fills fan percent/RPM, board power, the 3D/compute split, memory effective clock/bandwidth and throttle reasons, but this RTX 5090/driver still does not expose GPU voltage, memory power/voltage, per-direction memory bandwidth or memory/VR temperature through NVML. Those stay zero.
-  - Frame generation requires the Intel-PresentMon instrumentation provider; without it the frame type falls back to "Not available".
+  - Frame generation requires the Intel-PresentMon instrumentation provider. PresentMon 2.6.0 has no NVIDIA DLSS FG frame type, so DLSS FG titles show `Not available` until PresentMon adds it.
 
 ## v1.1.2 (October 13, 2025)
 

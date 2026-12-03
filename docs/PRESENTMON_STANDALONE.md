@@ -13,7 +13,7 @@ Status: **full PresentMon metric set + CSV logging implemented** (v1.5.0).
 - **Build:** `scripts/build-native.ps1` fetches the pinned PresentMon source, bootstraps the pinned vcpkg baseline and builds the DLL with the VS 2022 C++ toolchain. The release workflow runs it before the plugin build. The plugin output keeps `InfoPanel.FPS.dll` and the ini files at the root and moves all dependencies (including the native provider) into `lib\`. The main assembly keeps third-party types out of its metadata so InfoPanel's stock host can enumerate its types, then a module initializer resolves the `lib\` assemblies at runtime.
 - **Telemetry:** the native provider links PresentMon's `ControlLib` providers (NVAPI/NVML/ADL/IGCL/WMI) on a dedicated polling thread and exposes GPU power, card power, power limit, voltage, temperature, VR temperature, clock, effective clock, utilization, 3D/compute and media utilization, fan RPM/percent, memory used/total/utilization/temperature/clock/bandwidth, power/temperature/overvoltage percentages and throttle-limit flags. A direct in-process NVML supplement fills fan percent/RPM, board power, the 3D/compute split, memory effective clock/bandwidth and clock-throttle reasons when ControlLib does not. Voltage, memory power/voltage, per-direction memory bandwidth and memory/VR temperature remain zero when the driver's NVML does not expose them. CPU system metrics are intentionally not collected; CPU busy/wait/time remain per-frame PresentData fields.
 - **CSV logging:** when `EnableCsvLog=true`, the poll thread appends one row per frame with all native frame fields plus the latest telemetry snapshot. The header is written for new files and the path is reloadable at runtime.
-- **Frame generation:** the wrapper enables the Intel-PresentMon provider by default (`EnableFrameTypeProvider`) and labels Intel XeFG and AMD AFMF when the app/driver emits it. PresentMon 2.6.0 does not expose AMD FSR FG or NVIDIA DLSS frame types. When the provider is absent, the frame-type sensor reports `Not available`; the plugin does not read game configs or infer the type from modules. PresentMon's displayed FPS is exposed separately from presented FPS.
+- **Frame generation:** the wrapper enables the Intel-PresentMon provider by default (`EnableFrameTypeProvider`) and labels Intel XeFG and AMD AFMF when the app/driver emits it. PresentMon 2.6.0 does not expose AMD FSR FG or NVIDIA DLSS FG frame types; the current `main` branch adds AMD FSR FG but still has no DLSS FG. DLSS FG titles such as ARC Raiders therefore report `Not available` until PresentMon adds it. The plugin does not read game configs or infer the type from modules. PresentMon's displayed FPS is exposed separately from presented FPS.
 
 ## 1. Goal
 
@@ -145,7 +145,7 @@ For GPU power/temperature/clock/memory only, `LibreHardwareMonitorLib` could rep
 1. **Standalone core:** in-process ETW, session at startup, provider toggle, per-swap-chain FPS/frame time/1%/0.1%/avg/min/max, sync interval.
 2. **Native frame-analysis wrapper:** build `PresentData` into `infopanel-presentmon.dll`; expose every useful `FrameMetrics` field (CPU/GPU/video timing, display/GPU/render/PC/input/instrumented latency, animation, PSO compiles, present mode and metadata).
 3. **Telemetry:** link `ControlLib` providers (NVAPI/NVML/ADL/IGCL/WMI) into the wrapper and expose the full capability-gated GPU telemetry set.
-4. **Frame generation:** enable the Intel-PresentMon provider and `MMIOFlipMultiPlaneOverlay3` handling in the wrapper. Without provider instrumentation the frame type is reported as unavailable; no heuristic is used.
+4. **Frame generation:** enable the Intel-PresentMon provider and `MMIOFlipMultiPlaneOverlay3` handling in the wrapper. PresentMon 2.6.0 reports Intel XeFG and AMD AFMF; `main` adds AMD FSR FG; NVIDIA DLSS FG is not present in either, so DLSS FG titles report `Not available`. No heuristic is used.
 5. **CSV logging:** optional per-frame CSV with every native frame field plus the latest telemetry snapshot.
 
 ## 9. .NET SDK and target framework
@@ -158,6 +158,6 @@ For GPU power/temperature/clock/memory only, `LibreHardwareMonitorLib` could rep
 
 - **Anti-cheat:** the startup-session/provider-toggle lifecycle is the best available approach, but it still requires ETW privileges and remains game-dependent. Test with EA AntiCheat, EAC, BattlEye, Vanguard, Ricochet and FACEIT.
 - **Native wrapper:** C++ build/ABI maintenance; must keep the wrapper and PresentMon source pinned.
-- **Frame generation:** exact labels need the Intel provider or driver instrumentation. Without it PresentMon reports no frame type; the plugin does not guess.
+- **Frame generation:** exact labels need PresentMon frame-type events. PresentMon 2.6.0 has no NVIDIA DLSS FG type (and no AMD FSR FG until `main`); DLSS FG titles show `Not available` and the plugin does not guess.
 - **Multi-swap-chain apps:** the primary-chain heuristic is correct for games; browsers/overlays need window matching or a manual selection.
 - **Telemetry:** vendor APIs vary by GPU/driver; metrics must remain availability-driven.
