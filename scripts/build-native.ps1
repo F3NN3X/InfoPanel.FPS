@@ -148,6 +148,27 @@ Write-Host "PresentMon source: $sourceDir"
 Write-Host "vcpkg: $vcpkgDir"
 Write-Host "MSBuild: $msbuild"
 
+# The PresentMon projects resolve boost/cereal/concurrentqueue/CLI11 through
+# vcpkg_installed. Put those trees on the compiler/linker search path as well,
+# because the child projects can reset their vcpkg include properties.
+$vcpkgIncludes = @(
+    (Join-Path $sourceDir "vcpkg_installed\x64-windows-static\include"),
+    (Join-Path $sourceDir "IntelPresentMon\CommonUtilities\vcpkg_installed\x64-windows-static\include")
+) | Where-Object { Test-Path $_ }
+
+$vcpkgLibs = @(
+    (Join-Path $sourceDir "vcpkg_installed\x64-windows-static\lib"),
+    (Join-Path $sourceDir "IntelPresentMon\CommonUtilities\vcpkg_installed\x64-windows-static\lib")
+) | Where-Object { Test-Path $_ }
+
+if ($vcpkgIncludes.Count -gt 0) {
+    $env:INCLUDE = (($vcpkgIncludes -join ';') + ';' + $env:INCLUDE).TrimEnd(';')
+}
+
+if ($vcpkgLibs.Count -gt 0) {
+    $env:LIB = (($vcpkgLibs -join ';') + ';' + $env:LIB).TrimEnd(';')
+}
+
 & $msbuild (Join-Path $repoRoot "native\PresentMonData\PresentMonData.vcxproj") `
     /p:Configuration=$Configuration `
     /p:Platform=x64 `
