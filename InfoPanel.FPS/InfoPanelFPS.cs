@@ -336,12 +336,15 @@ namespace InfoPanel.FPS
             }
             catch (ArgumentException)
             {
+                // GetProcessById throws this when the PID no longer exists.
                 return false;
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"Error checking if process {processId} exists: {ex}");
-                return false;
+                // Protected/anti-cheat processes can deny the query even while they are
+                // alive. Do not drop capture just because the check was denied.
+                Console.WriteLine($"Error checking if process {processId} exists; assuming it is still running: {ex}");
+                return true;
             }
         }
 
