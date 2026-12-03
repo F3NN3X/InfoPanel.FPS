@@ -182,15 +182,22 @@ namespace InfoPanel.FPS
                         Console.WriteLine($"UpdateAsync: Monitored process {trackedPid} is excluded by configuration; stopping monitoring");
                         await StopMonitoringAsync().ConfigureAwait(false);
                     }
-                    else if (!configuration.KeepCapturingInBackground && foregroundPid == 0)
+                    else if (!configuration.KeepCapturingInBackground && foregroundPid != trackedPid)
                     {
                         Console.WriteLine($"UpdateAsync: Monitored process {trackedPid} lost foreground focus and background capture is disabled");
                         await StopMonitoringAsync().ConfigureAwait(false);
                     }
                     else if (foregroundPid != 0 && foregroundPid != trackedPid)
                     {
-                        Console.WriteLine($"UpdateAsync: Target PID changed from {trackedPid} to {foregroundPid}; switching capture");
-                        await StopMonitoringAsync().ConfigureAwait(false);
+                        if (configuration.KeepTrackedAppWhileRunning)
+                        {
+                            Console.WriteLine($"UpdateAsync: Foreground PID {foregroundPid} differs, but tracked process {trackedPid} is still running; keeping capture");
+                        }
+                        else
+                        {
+                            Console.WriteLine($"UpdateAsync: Target PID changed from {trackedPid} to {foregroundPid}; switching capture");
+                            await StopMonitoringAsync().ConfigureAwait(false);
+                        }
                     }
                     else if (!string.IsNullOrWhiteSpace(currentWindow?.WindowTitle)
                              && _currentState.Window.WindowTitle != currentWindow.WindowTitle)
@@ -284,7 +291,7 @@ namespace InfoPanel.FPS
                         _currentState.Performance = new PerformanceMetrics();
                         await StartMonitoringAsync(foregroundPid).ConfigureAwait(false);
                     }
-                    else if (foregroundPid != 0 && foregroundPid != trackedPid)
+                    else if (foregroundPid != 0 && foregroundPid != trackedPid && !configuration.KeepTrackedAppWhileRunning)
                     {
                         Console.WriteLine($"DIFFERENT PROCESS DETECTED: Current={trackedPid}, New={foregroundPid}. Switching monitoring.");
                         await StopMonitoringAsync().ConfigureAwait(false);
@@ -308,7 +315,7 @@ namespace InfoPanel.FPS
                             await StopMonitoringAsync().ConfigureAwait(false);
                             _currentState.System = systemInfo;
                         }
-                        else if (!configuration.KeepCapturingInBackground && foregroundPid == 0)
+                        else if (!configuration.KeepCapturingInBackground && foregroundPid != trackedPid)
                         {
                             Console.WriteLine($"Currently monitored process {trackedPid} lost foreground focus and background capture is disabled, stopping monitoring");
                             await StopMonitoringAsync().ConfigureAwait(false);
@@ -328,6 +335,10 @@ namespace InfoPanel.FPS
                             else if (foregroundPid == 0)
                             {
                                 Console.WriteLine($"Monitored process {trackedPid} is in the background; keeping capture active");
+                            }
+                            else if (foregroundPid != trackedPid)
+                            {
+                                Console.WriteLine($"Monitored process {trackedPid} is still running; keeping capture instead of foreground PID {foregroundPid}");
                             }
 
                             _currentState.System = systemInfo;

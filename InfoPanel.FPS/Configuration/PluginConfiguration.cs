@@ -25,17 +25,20 @@ namespace InfoPanel.FPS.Configuration
         public IReadOnlySet<string> ExcludedProcesses { get; }
         public bool OnlyFullscreen { get; }
         public bool KeepCapturingInBackground { get; }
+        public bool KeepTrackedAppWhileRunning { get; }
         public string NoCaptureText { get; }
 
         private PluginConfiguration(
             HashSet<string> excludedProcesses,
             bool onlyFullscreen,
             bool keepCapturingInBackground,
+            bool keepTrackedAppWhileRunning,
             string noCaptureText)
         {
             ExcludedProcesses = excludedProcesses;
             OnlyFullscreen = onlyFullscreen;
             KeepCapturingInBackground = keepCapturingInBackground;
+            KeepTrackedAppWhileRunning = keepTrackedAppWhileRunning;
             NoCaptureText = noCaptureText;
         }
 
@@ -81,6 +84,7 @@ namespace InfoPanel.FPS.Configuration
 
             bool onlyFullscreen = ParseBool(Get("OnlyFullscreen"), true);
             bool keepCapturingInBackground = ParseBool(Get("KeepCapturingInBackground"), true);
+            bool keepTrackedAppWhileRunning = ParseBool(Get("KeepTrackedAppWhileRunning"), true);
 
             string? noCaptureText = Get("NoCaptureText");
             if (noCaptureText == null)
@@ -92,13 +96,19 @@ namespace InfoPanel.FPS.Configuration
                 excluded,
                 onlyFullscreen,
                 keepCapturingInBackground,
+                keepTrackedAppWhileRunning,
                 noCaptureText);
         }
 
         private static PluginConfiguration CreateDefault()
         {
             var excluded = new HashSet<string>(DefaultExcludedProcesses, StringComparer.OrdinalIgnoreCase);
-            return new PluginConfiguration(excluded, onlyFullscreen: true, keepCapturingInBackground: true, DefaultNoCaptureText);
+            return new PluginConfiguration(
+                excluded,
+                onlyFullscreen: true,
+                keepCapturingInBackground: true,
+                keepTrackedAppWhileRunning: true,
+                DefaultNoCaptureText);
         }
 
         private static string NormalizeProcessName(string value)
