@@ -79,7 +79,7 @@ The `FPS` container exposes:
 | `0.1% low` | FPS | 99.9th-percentile frame time |
 | `current frame time` | ms | Average frame time over the last second |
 | `avg-fps`, `min-fps`, `max-fps` | FPS | Session samples |
-| `presented fps`, `application fps` | FPS | Same as FPS in the current implementation |
+| `presented fps` | FPS | PresentMon presented FPS (`msBetweenPresents`) |
 | `displayed fps` | FPS | PresentMon displayed FPS (`msBetweenDisplayChange`) |
 | `gpu busy`, `gpu wait`, `gpu time` | ms | PresentData |
 | `cpu busy`, `cpu wait` | ms | PresentData |

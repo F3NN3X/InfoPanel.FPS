@@ -208,7 +208,6 @@ namespace InfoPanel.FPS.Services
                 OnePercentLowFps = (float)onePercentLow,
                 ZeroPointOnePercentLowFps = (float)zeroPointOnePercentLow,
                 PresentedFps = (float)fps,
-                ApplicationFps = (float)fps,
                 AverageFps = _sessionFpsCount > 0 ? (float)(_sessionFpsSum / _sessionFpsCount) : 0,
                 MinFps = _sessionFpsMin,
                 MaxFps = _sessionFpsMax,

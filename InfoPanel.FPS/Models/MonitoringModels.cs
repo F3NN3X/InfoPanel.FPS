@@ -31,11 +31,6 @@ namespace InfoPanel.FPS.Models
         public float PresentedFps { get; set; }
 
         /// <summary>
-        /// Frames produced by the application per second (before frame generation).
-        /// </summary>
-        public float ApplicationFps { get; set; }
-
-        /// <summary>
         /// Frames actually displayed per second, from PresentMon's displayed-rate metric.
         /// </summary>
         public float DisplayedFps { get; set; }
