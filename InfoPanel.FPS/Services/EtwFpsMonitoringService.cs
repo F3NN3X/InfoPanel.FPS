@@ -17,7 +17,6 @@ namespace InfoPanel.FPS.Services
         private CancellationTokenSource? _pollCts;
         private Task? _pollTask;
         private uint _currentPid;
-        private string? _graphicsApiDetail;
         private string _status = "Not started";
         private PerformanceMetrics? _latest;
 
@@ -72,12 +71,9 @@ namespace InfoPanel.FPS.Services
 
             StopMonitoring();
 
-            var graphicsApiDetail = GraphicsApiDetector.Detect(processId);
-
             lock (_gate)
             {
                 _currentPid = processId;
-                _graphicsApiDetail = graphicsApiDetail;
                 _host.SetTarget(processId, IntPtr.Zero);
                 ResetSessionStats();
                 _status = _host.Status;
@@ -125,7 +121,6 @@ namespace InfoPanel.FPS.Services
                     _currentPid = 0;
                 }
 
-                _graphicsApiDetail = null;
                 ResetSessionStats();
                 _latest = null;
                 _status = _host.IsStarted ? _host.Status : _status;
@@ -169,7 +164,6 @@ namespace InfoPanel.FPS.Services
             FrameTimeSnapshot snapshot;
             string status;
             int syncInterval;
-            string? apiDetail;
 
             lock (_gate)
             {
@@ -179,7 +173,6 @@ namespace InfoPanel.FPS.Services
                 snapshot = _host.GetSnapshot();
                 status = _host.Status;
                 syncInterval = _host.LastFlipInterval;
-                apiDetail = _graphicsApiDetail;
             }
 
             bool fresh = snapshot.LastPresentTimestamp != 0
@@ -201,7 +194,12 @@ namespace InfoPanel.FPS.Services
                     _sessionFpsMax = (float)fps;
             }
 
-            string graphicsApi = DescribeGraphicsApi(snapshot.Runtime, apiDetail);
+            string graphicsApi = snapshot.Runtime switch
+            {
+                "DXGI" => "DirectX (DXGI)",
+                "D3D9" => "Direct3D 9",
+                _ => "Other",
+            };
 
             var metrics = new PerformanceMetrics
             {
@@ -237,26 +235,7 @@ namespace InfoPanel.FPS.Services
             }
         }
 
-        private static string DescribeGraphicsApi(string runtime, string? detail)
-        {
-            if (runtime == "D3D9")
-                return "Direct3D 9";
 
-            if (!string.IsNullOrWhiteSpace(detail))
-            {
-                if (runtime == "DXGI" && detail.StartsWith("DirectX", StringComparison.Ordinal))
-                    return $"{detail} (DXGI)";
-
-                return detail;
-            }
-
-            return runtime switch
-            {
-                "DXGI" => "DirectX (DXGI)",
-                "D3D9" => "Direct3D 9",
-                _ => "-",
-            };
-        }
 
         private void ResetSessionStats()
         {

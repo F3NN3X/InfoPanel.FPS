@@ -21,12 +21,12 @@ Both paths create the ETW session once at plugin startup. Providers are enabled 
 * **Frame metrics:** displayed FPS, frame time, 1% low, 0.1% low, average/min/max FPS.
 * **CPU/GPU timings:** CPU busy/wait, GPU busy/wait/time, GPU latency, display latency.
 * **Frame classification:** present mode, display mode, graphics API, sync interval, tearing, dropped frames, animation error.
-* **Frame generation:** exact labels when the Intel-PresentMon instrumentation provider reports them (Intel XeFG, AMD AFMF, AMD FSR FG, NVIDIA DLSS). Without provider instrumentation, the plugin reads the game's own Unreal/No Man's Sky settings (`NVIDIA DLSS 2x`, `AMD FSR FG 2x`, etc.), detects loaded FG runtimes (DLSS-G, FSR FG, XeFG), and compares displayed FPS against presented FPS to estimate an active multiplier. `generated fps` shows the estimated generated-frame rate.
-* **Upscaler:** reads the selected DLSS/FSR/XeSS mode and quality from game settings (`NVIDIA DLSS (Quality)`, `AMD FSR (Balanced)`, `Intel XeSS (Quality)`), falling back to loaded runtime detection.
+* **Frame generation:** reports PresentMon's frame-type metric (Intel XeFG, AMD AFMF, AMD FSR FG, NVIDIA DLSS) when the optional Intel-PresentMon instrumentation provider supplies it. Without that provider the frame type is reported as `Not available`; the plugin does not guess from configs or module names.
+* **Displayed vs presented FPS:** PresentMon's displayed-rate metric is exposed separately from presented FPS. The plugin does not derive or invent a frame-generation count from the difference.
 * **Per-swap-chain tracking:** a process can have multiple swap chains (browsers, overlays). The plugin keeps a buffer per chain and reports the primary one, avoiding inflated FPS and sub-millisecond outliers.
 * **Display information:** window title, resolution, refresh rate and GPU name.
 * **Background capture:** monitoring continues while the tracked game keeps running after an alt-tab, and stops when the process exits or a different fullscreen app takes over.
-* **Graphics API detail:** `DirectX 12/11/10 (DXGI)`, `Direct3D 9`, `Vulkan` or `OpenGL` where the game's loaded modules can be inspected, falling back to PresentMon's DXGI/D3D9 runtime.
+* **Graphics API:** PresentMon's runtime classification, `DirectX (DXGI)` or `Direct3D 9`.
 * **Automatic fullscreen detection** and cleanup when the application closes.
 * **Existing sensor ids preserved** for dashboard compatibility.
 
@@ -65,7 +65,7 @@ The plugin works with InfoPanel's stock plugin loader. The main assembly does no
 | `OnlyFullscreen` | `true` | Only capture fullscreen windows. Set to `false` to also capture regular foreground windows. |
 | `KeepCapturingInBackground` | `true` | Keep showing data after the game is alt-tabbed but still running. Set to `false` to stop as soon as it loses focus. |
 | `KeepTrackedAppWhileRunning` | `true` | Keep the tracked game when another fullscreen app comes to the foreground, as long as the game process is alive. Set to `false` to switch to the new foreground app. |
-| `EnableFrameTypeProvider` | `false` | Enable the optional Intel-PresentMon provider for exact frame-generation labels. Leave off for anti-cheat games that block the provider; the displayed-vs-presented estimate still runs. |
+| `EnableFrameTypeProvider` | `false` | Enable the optional Intel-PresentMon provider for frame-generation labels. Leave off for anti-cheat games that block the provider; the frame-type sensor then reports `Not available`. |
 | `NoCaptureText` | `Nothing to capture` | Text shown by the `windowtitle` sensor when no game is being captured. Leave empty for a blank title. |
 
 ## Sensors
@@ -80,9 +80,7 @@ The `FPS` container exposes:
 | `current frame time` | ms | Average frame time over the last second |
 | `avg-fps`, `min-fps`, `max-fps` | FPS | Session samples |
 | `presented fps`, `application fps` | FPS | Same as FPS in the current implementation |
-| `displayed fps` | FPS | Actual display changes (`msBetweenDisplayChange`) |
-| `generated fps` | FPS | Estimated generated frames per second (displayed minus presented) |
-| `upscaler` | text | DLSS / FSR / XeSS mode and quality from game settings |
+| `displayed fps` | FPS | PresentMon displayed FPS (`msBetweenDisplayChange`) |
 | `gpu busy`, `gpu wait`, `gpu time` | ms | PresentData |
 | `cpu busy`, `cpu wait` | ms | PresentData |
 | `display latency`, `gpu latency` | ms | PresentData |
@@ -94,8 +92,8 @@ The `FPS` container exposes:
 | `gpu clock` | MHz | PresentMon ControlLib telemetry |
 | `gpu memory used` | MB | PresentMon ControlLib telemetry |
 | `present mode`, `display-mode` | text | PresentData |
-| `frame generation` | text | PresentData provider or displayed/presented FPS estimate |
-| `graphics-api` | text | PresentData runtime + process module scan |
+| `frame generation` | text | PresentData frame type (Intel-PresentMon provider) |
+| `graphics-api` | text | PresentData runtime (DXGI / D3D9) |
 | `sync interval`, `tearing` | text | PresentData |
 | `windowtitle` | text | Fullscreen window detection |
 | `resolution`, `refreshrate` | text / Hz | Primary display |

@@ -25,13 +25,6 @@ namespace InfoPanel.FPS.Services
         private CancellationTokenSource? _pollCts;
         private Task? _pollTask;
         private uint _currentPid;
-        private string? _graphicsApiDetail;
-        private string? _upscalerTechnology;
-        private string? _upscalerConfigLabel;
-        private string? _frameGenerationTechnology;
-        private string? _frameGenerationConfigLabel;
-        private string? _trackedExecutablePath;
-        private long _lastFrameGenerationScan;
         private string _status = "Not started";
         private bool _initialized;
         private PerformanceMetrics? _latest;
@@ -132,33 +125,9 @@ namespace InfoPanel.FPS.Services
                 return;
             }
 
-            // One module snapshot for API, upscaler and FG runtime detection. This keeps
-            // process access to a single point, matching the pre-frame-generation build.
-            GraphicsApiDetector.ProcessInsights insights = default;
-            string? frameGenerationConfigLabel = null;
-            string? upscalerConfigLabel = null;
-            try
-            {
-                insights = GraphicsApiDetector.DetectAll(processId);
-                frameGenerationConfigLabel = FrameGenerationConfigDetector.DetectFromExecutablePath(insights.ExecutablePath);
-                upscalerConfigLabel = FrameGenerationConfigDetector.DetectUpscalerFromExecutablePath(insights.ExecutablePath);
-            }
-            catch (Exception ex)
-            {
-                // Detection is optional; never let it prevent frame capture.
-                Console.WriteLine($"NativePresentMonMetricsService: detection failed for PID {processId}: {ex}");
-            }
-
             lock (_gate)
             {
                 _currentPid = processId;
-                _graphicsApiDetail = insights.GraphicsApi;
-                _upscalerTechnology = insights.Upscaler;
-                _upscalerConfigLabel = upscalerConfigLabel;
-                _frameGenerationTechnology = insights.FrameGeneration;
-                _frameGenerationConfigLabel = frameGenerationConfigLabel;
-                _trackedExecutablePath = insights.ExecutablePath;
-                _lastFrameGenerationScan = Environment.TickCount64;
                 _aggregator.Reset();
                 ResetSessionStats();
                 IsMonitoring = true;
@@ -206,13 +175,6 @@ namespace InfoPanel.FPS.Services
                     _currentPid = 0;
                 }
 
-                _graphicsApiDetail = null;
-                _upscalerTechnology = null;
-                _upscalerConfigLabel = null;
-                _frameGenerationTechnology = null;
-                _frameGenerationConfigLabel = null;
-                _trackedExecutablePath = null;
-                _lastFrameGenerationScan = 0;
                 _aggregator.Reset();
                 ResetSessionStats();
                 _latest = null;
@@ -250,42 +212,6 @@ namespace InfoPanel.FPS.Services
                     }
 
                     long now = Environment.TickCount64;
-                    if (now - _lastFrameGenerationScan >= 5000)
-                    {
-                        string? exePath;
-                        lock (_gate)
-                        {
-                            exePath = _trackedExecutablePath;
-                        }
-
-                        // Re-read only the game's settings file. Do not probe the game
-                        // process again; some anti-cheat titles block repeated module scans.
-                        if (!string.IsNullOrWhiteSpace(exePath))
-                        {
-                            var configLabel = FrameGenerationConfigDetector.DetectFromExecutablePath(exePath);
-                            var upscalerConfig = FrameGenerationConfigDetector.DetectUpscalerFromExecutablePath(exePath);
-                            lock (_gate)
-                            {
-                                if (!string.IsNullOrEmpty(_trackedExecutablePath))
-                                {
-                                    if (!string.Equals(_frameGenerationConfigLabel, configLabel, StringComparison.Ordinal))
-                                    {
-                                        _frameGenerationConfigLabel = configLabel;
-                                        Console.WriteLine($"NativePresentMonMetricsService: frame generation config = {configLabel ?? "none"}");
-                                    }
-
-                                    if (!string.Equals(_upscalerConfigLabel, upscalerConfig, StringComparison.Ordinal))
-                                    {
-                                        _upscalerConfigLabel = upscalerConfig;
-                                        Console.WriteLine($"NativePresentMonMetricsService: upscaler config = {upscalerConfig ?? "none"}");
-                                    }
-                                }
-                            }
-                        }
-
-                        _lastFrameGenerationScan = now;
-                    }
-
                     if (now - lastPublish >= PublishIntervalMs)
                     {
                         native.PollTelemetry(out _telemetry);
@@ -332,7 +258,6 @@ namespace InfoPanel.FPS.Services
                 PresentedFps = (float)snapshot.Fps,
                 ApplicationFps = (float)snapshot.Fps,
                 DisplayedFps = (float)snapshot.DisplayedFps,
-                GeneratedFps = (float)Math.Max(0, snapshot.DisplayedFps - snapshot.Fps),
                 AverageFps = _sessionFpsCount > 0 ? (float)(_sessionFpsSum / _sessionFpsCount) : 0,
                 MinFps = _sessionFpsMin,
                 MaxFps = _sessionFpsMax,
@@ -354,9 +279,8 @@ namespace InfoPanel.FPS.Services
                 AllowsTearing = snapshot.AllowsTearing ? "Yes" : "No",
                 PresentMode = TranslatePresentMode(snapshot.PresentMode),
                 DisplayMode = DeriveDisplayMode(snapshot.PresentMode),
-                FrameGeneration = TranslateFrameGeneration(snapshot, _frameGenerationTechnology, _frameGenerationConfigLabel),
-                GraphicsApi = DescribeGraphicsApi(snapshot.Runtime, _graphicsApiDetail),
-                Upscaler = DescribeUpscaler(_upscalerConfigLabel, _upscalerTechnology),
+                FrameGeneration = TranslateFrameGeneration(snapshot),
+                GraphicsApi = TranslateRuntime(snapshot.Runtime),
                 Status = _status,
                 FrameTimeCount = snapshot.FrameTimeCount,
             };
@@ -403,79 +327,26 @@ namespace InfoPanel.FPS.Services
             _ => "-",
         };
 
-        private static string DescribeUpscaler(string? configLabel, string? detectedTechnology)
+        private static string TranslateRuntime(int runtime) => runtime switch
         {
-            if (!string.IsNullOrWhiteSpace(configLabel))
-                return configLabel;
+            1 => "DirectX (DXGI)",
+            2 => "Direct3D 9",
+            0 => "Other",
+            _ => "-",
+        };
 
-            if (!string.IsNullOrWhiteSpace(detectedTechnology))
-                return $"{detectedTechnology} (loaded)";
-
-            return "Not detected";
-        }
-
-        private static string DescribeGraphicsApi(int runtime, string? detail)
+        private static string TranslateFrameGeneration(NativeFrameAggregator.Snapshot snapshot) => snapshot.FrameType switch
         {
-            if (runtime == 2)
-                return "Direct3D 9";
-
-            if (!string.IsNullOrWhiteSpace(detail))
-            {
-                if (runtime == 1 && detail.StartsWith("DirectX", StringComparison.Ordinal))
-                    return $"{detail} (DXGI)";
-
-                return detail;
-            }
-
-            return runtime switch
-            {
-                1 => "DirectX (DXGI)",
-                0 => "Other",
-                _ => "-",
-            };
-        }
-
-        private static string TranslateFrameGeneration(
-            NativeFrameAggregator.Snapshot snapshot,
-            string? detectedTechnology,
-            string? configLabel)
-        {
-            switch (snapshot.FrameType)
-            {
-                case 50:
-                    return "Intel XeFG";
-                case 100:
-                    return "AMD AFMF";
-                case 101:
-                    return "AMD FSR FG";
-                case 150:
-                    return "NVIDIA DLSS";
-                case 1:
-                    return "Unknown";
-            }
-
-            // The game's own GameUserSettings.ini is the most reliable non-provider
-            // source: it tells us which FG mode is selected, including the multiplier.
-            if (!string.IsNullOrWhiteSpace(configLabel))
-                return configLabel;
-
-            // Without the Intel-PresentMon instrumentation provider, the frame type is
-            // unavailable. Compare displayed frames against presented frames instead:
-            // frame generation shows more display changes than application presents.
-            if (snapshot.DisplayedFps > 0 && snapshot.Fps > 0)
-            {
-                double ratio = snapshot.DisplayedFps / snapshot.Fps;
-                if (ratio >= 1.25 && snapshot.DisplayedFps - snapshot.Fps >= 5)
-                    return $"Active ~{ratio:0.0}x (estimated)";
-            }
-
-            if (!string.IsNullOrWhiteSpace(detectedTechnology))
-                return $"{detectedTechnology} (loaded)";
-
-            return snapshot.FrameType == 2 || snapshot.FrameType == 3
-                ? "Off"
-                : "Not reported";
-        }
+            0 => "Not available",
+            1 => "Unspecified",
+            2 => "Application",
+            3 => "Repeated",
+            50 => "Intel XeFG",
+            100 => "AMD AFMF",
+            101 => "AMD FSR FG",
+            150 => "NVIDIA DLSS",
+            _ => $"Unknown ({snapshot.FrameType})",
+        };
 
         private static string GetPluginDirectory()
         {

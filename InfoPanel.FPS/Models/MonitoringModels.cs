@@ -36,15 +36,9 @@ namespace InfoPanel.FPS.Models
         public float ApplicationFps { get; set; }
 
         /// <summary>
-        /// Frames actually displayed per second. When this is higher than the presented
-        /// rate, frame generation or display-side frame repetition is active.
+        /// Frames actually displayed per second, from PresentMon's displayed-rate metric.
         /// </summary>
         public float DisplayedFps { get; set; }
-
-        /// <summary>
-        /// Estimated generated frames per second (displayed minus presented).
-        /// </summary>
-        public float GeneratedFps { get; set; }
 
         /// <summary>
         /// Average FPS since monitoring started.
@@ -150,11 +144,6 @@ namespace InfoPanel.FPS.Models
         /// Graphics runtime reported by PresentMon (DXGI, D3D9, ...).
         /// </summary>
         public string GraphicsApi { get; set; } = "-";
-
-        /// <summary>
-        /// Upscaling technology and quality, for example "NVIDIA DLSS (Quality)".
-        /// </summary>
-        public string Upscaler { get; set; } = "-";
 
         /// <summary>
         /// Present mode reported by PresentMon.
