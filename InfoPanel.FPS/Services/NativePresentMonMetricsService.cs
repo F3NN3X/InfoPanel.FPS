@@ -57,7 +57,7 @@ namespace InfoPanel.FPS.Services
         public NativePresentMonMetricsService()
         {
             var pluginDirectory = GetPluginDirectory();
-            _dllPath = Path.Combine(pluginDirectory, "infopanel-presentmon.dll");
+            _dllPath = Path.Combine(pluginDirectory, "lib", "infopanel-presentmon.dll");
         }
 
         public void Initialize()

@@ -28,16 +28,27 @@
     <GenerateRuntimeConfigurationFiles>false</GenerateRuntimeConfigurationFiles>
   </PropertyGroup>
 
-  <!-- Post-build event commands -->
+  <!-- Keep the plugin root minimal: main DLL and ini files. Dependencies go in lib\. -->
   <Target Name="MoveDependencyFiles" AfterTargets="Build">
+    <PropertyGroup>
+      <LibDir>$(OutputPath)lib\</LibDir>
+    </PropertyGroup>
+
     <ItemGroup>
-      <SubdirDLLs Include="$(OutputPath)**\*.dll" Exclude="$(OutputPath)*.dll" />
-      <SubdirPDBs Include="$(OutputPath)**\*.pdb" Exclude="$(OutputPath)*.pdb" />
+      <RootDlls Include="$(OutputPath)*.dll" Exclude="$(OutputPath)InfoPanel.FPS.dll" />
+      <RootPdbs Include="$(OutputPath)*.pdb" Exclude="$(OutputPath)InfoPanel.FPS.pdb" />
+      <RootFilesToLib Include="$(OutputPath)PresentMon-LICENSE.txt" />
+      <SubdirDlls Include="$(OutputPath)**\*.dll" Exclude="$(OutputPath)*.dll;$(OutputPath)lib\**\*.dll" />
+      <SubdirPdbs Include="$(OutputPath)**\*.pdb" Exclude="$(OutputPath)*.pdb;$(OutputPath)lib\**\*.pdb" />
     </ItemGroup>
-    
-    <Copy SourceFiles="@(SubdirDLLs)" DestinationFolder="$(OutputPath)" />
-    <Copy SourceFiles="@(SubdirPDBs)" DestinationFolder="$(OutputPath)" />
-    
+
+    <MakeDir Directories="$(LibDir)" />
+    <Move SourceFiles="@(RootDlls)" DestinationFolder="$(LibDir)" OverwriteReadOnlyFiles="true" ContinueOnError="true" />
+    <Move SourceFiles="@(RootPdbs)" DestinationFolder="$(LibDir)" OverwriteReadOnlyFiles="true" ContinueOnError="true" />
+    <Move SourceFiles="@(RootFilesToLib)" DestinationFolder="$(LibDir)" OverwriteReadOnlyFiles="true" ContinueOnError="true" />
+    <Copy SourceFiles="@(SubdirDlls)" DestinationFolder="$(LibDir)" />
+    <Copy SourceFiles="@(SubdirPdbs)" DestinationFolder="$(LibDir)" />
+
     <!-- Clean up unnecessary directories and files -->
     <ItemGroup>
       <DirectoriesToDelete Include="$(OutputPath)runtimes" />
@@ -48,9 +59,9 @@
       <FilesToDelete Include="$(OutputPath)*.pdb" Condition="'$(Configuration)' == 'Release'" />
       <FilesToDelete Include="$(OutputPath)*.xml" />
       <FilesToDelete Include="$(OutputPath)*.json" />
-      <FilesToDelete Include="$(OutputPath)System.CodeDom.dll" />
+      <FilesToDelete Include="$(LibDir)System.CodeDom.dll" />
     </ItemGroup>
-    
+
     <RemoveDir Directories="@(DirectoriesToDelete)" />
     <Delete Files="@(FilesToDelete)" ContinueOnError="true" />
   </Target>

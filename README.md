@@ -50,6 +50,8 @@ The native DLL links the static C runtime (`/MT`), so end users do not need a Vi
 2. Import the ZIP into InfoPanel via **Import Plugin Archive**.
 3. The plugin starts its ETW session and begins monitoring fullscreen applications.
 
+The plugin folder keeps its root minimal: `InfoPanel.FPS.dll` and `PluginInfo.ini`. All managed dependencies, the native `infopanel-presentmon.dll` and the PresentMon license live in `lib\`. A module initializer registers an assembly resolver for that folder, so no files need to be copied into InfoPanel's own directory.
+
 ## Sensors
 
 The `FPS` container exposes:
@@ -91,7 +93,7 @@ dotnet build InfoPanel.FPS.sln -c Release
 
 `build-native.ps1` downloads the pinned PresentMon 2.6.0 source, bootstraps the pinned vcpkg baseline, builds `native/PresentMonData`, and writes `native/bin/Release/infopanel-presentmon.dll`. The plugin project copies that DLL into the release folder when present. If it is absent, the plugin still builds and uses the managed ETW fallback.
 
-The build writes the plugin folder and zip to `InfoPanel.FPS\bin\Release\net8.0-windows\`.
+The build writes the plugin folder and zip to `InfoPanel.FPS\bin\Release\net8.0-windows\`. The post-build step moves every dependency into `lib\`, leaving only `InfoPanel.FPS.dll` and `PluginInfo.ini` at the plugin root.
 
 ## Releasing
 
