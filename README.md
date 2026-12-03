@@ -79,6 +79,7 @@ The `FPS` container exposes:
 | `current frame time` | ms | Average frame time over the last second |
 | `avg-fps`, `min-fps`, `max-fps` | FPS | Session samples |
 | `presented fps`, `application fps` | FPS | Same as FPS in the current implementation |
+| `displayed fps` | FPS | Actual display changes (`msBetweenDisplayChange`) |
 | `gpu busy`, `gpu wait`, `gpu time` | ms | PresentData |
 | `cpu busy`, `cpu wait` | ms | PresentData |
 | `display latency`, `gpu latency` | ms | PresentData |

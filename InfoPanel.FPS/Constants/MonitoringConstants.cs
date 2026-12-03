@@ -69,6 +69,7 @@ namespace InfoPanel.FPS.Constants
         public const string MinFpsSensorId = "min-fps";
         public const string MaxFpsSensorId = "max-fps";
         public const string PresentedFpsSensorId = "presented fps";
+        public const string DisplayedFpsSensorId = "displayed fps";
         public const string ApplicationFpsSensorId = "application fps";
         public const string GpuBusySensorId = "gpu busy";
         public const string GpuWaitSensorId = "gpu wait";
@@ -104,6 +105,7 @@ namespace InfoPanel.FPS.Constants
         public const string MinFpsSensorDisplayName = "Minimum FPS";
         public const string MaxFpsSensorDisplayName = "Maximum FPS";
         public const string PresentedFpsSensorDisplayName = "Presented FPS";
+        public const string DisplayedFpsSensorDisplayName = "Displayed FPS";
         public const string ApplicationFpsSensorDisplayName = "Application FPS";
         public const string GpuBusySensorDisplayName = "GPU Busy";
         public const string GpuWaitSensorDisplayName = "GPU Wait";

@@ -25,6 +25,7 @@ namespace InfoPanel.FPS.Services
         private readonly PluginSensor _minFpsSensor;
         private readonly PluginSensor _maxFpsSensor;
         private readonly PluginSensor _presentedFpsSensor;
+        private readonly PluginSensor _displayedFpsSensor;
         private readonly PluginSensor _applicationFpsSensor;
         private readonly PluginSensor _gpuBusySensor;
         private readonly PluginSensor _gpuWaitSensor;
@@ -109,6 +110,13 @@ namespace InfoPanel.FPS.Services
             _presentedFpsSensor = new PluginSensor(
                 SensorConstants.PresentedFpsSensorId,
                 SensorConstants.PresentedFpsSensorDisplayName,
+                0,
+                SensorConstants.FpsUnit
+            );
+
+            _displayedFpsSensor = new PluginSensor(
+                SensorConstants.DisplayedFpsSensorId,
+                SensorConstants.DisplayedFpsSensorDisplayName,
                 0,
                 SensorConstants.FpsUnit
             );
@@ -306,6 +314,7 @@ namespace InfoPanel.FPS.Services
             container.Entries.Add(_minFpsSensor);
             container.Entries.Add(_maxFpsSensor);
             container.Entries.Add(_presentedFpsSensor);
+            container.Entries.Add(_displayedFpsSensor);
             container.Entries.Add(_applicationFpsSensor);
             container.Entries.Add(_gpuBusySensor);
             container.Entries.Add(_gpuWaitSensor);
@@ -397,6 +406,7 @@ namespace InfoPanel.FPS.Services
                 _minFpsSensor.Value = 0;
                 _maxFpsSensor.Value = 0;
                 _presentedFpsSensor.Value = 0;
+                _displayedFpsSensor.Value = 0;
                 _applicationFpsSensor.Value = 0;
                 _gpuBusySensor.Value = 0;
                 _gpuWaitSensor.Value = 0;
@@ -470,6 +480,7 @@ namespace InfoPanel.FPS.Services
                     _minFpsSensor.Value = metrics.MinFps;
                     _maxFpsSensor.Value = metrics.MaxFps;
                     _presentedFpsSensor.Value = metrics.PresentedFps;
+                    _displayedFpsSensor.Value = metrics.DisplayedFps;
                     _applicationFpsSensor.Value = metrics.ApplicationFps;
                     _gpuBusySensor.Value = metrics.GpuBusyMs;
                     _gpuWaitSensor.Value = metrics.GpuWaitMs;
@@ -500,6 +511,7 @@ namespace InfoPanel.FPS.Services
                     _minFpsSensor.Value = 0;
                     _maxFpsSensor.Value = 0;
                     _presentedFpsSensor.Value = 0;
+                    _displayedFpsSensor.Value = 0;
                     _applicationFpsSensor.Value = 0;
                     _gpuBusySensor.Value = 0;
                     _gpuWaitSensor.Value = 0;
@@ -587,6 +599,7 @@ namespace InfoPanel.FPS.Services
                 [SensorConstants.MinFpsSensorId] = _minFpsSensor.Value,
                 [SensorConstants.MaxFpsSensorId] = _maxFpsSensor.Value,
                 [SensorConstants.PresentedFpsSensorId] = _presentedFpsSensor.Value,
+                [SensorConstants.DisplayedFpsSensorId] = _displayedFpsSensor.Value,
                 [SensorConstants.ApplicationFpsSensorId] = _applicationFpsSensor.Value,
                 [SensorConstants.GpuBusySensorId] = _gpuBusySensor.Value,
                 [SensorConstants.GpuWaitSensorId] = _gpuWaitSensor.Value,

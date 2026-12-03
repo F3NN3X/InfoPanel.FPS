@@ -27,6 +27,7 @@ namespace InfoPanel.FPS.Services
         private uint _currentPid;
         private string? _graphicsApiDetail;
         private string? _frameGenerationTechnology;
+        private long _lastFrameGenerationScan;
         private string _status = "Not started";
         private bool _initialized;
         private PerformanceMetrics? _latest;
@@ -133,6 +134,7 @@ namespace InfoPanel.FPS.Services
                 _currentPid = processId;
                 _graphicsApiDetail = graphicsApiDetail;
                 _frameGenerationTechnology = frameGenerationTechnology;
+                _lastFrameGenerationScan = Environment.TickCount64;
                 _aggregator.Reset();
                 ResetSessionStats();
                 IsMonitoring = true;
@@ -182,6 +184,7 @@ namespace InfoPanel.FPS.Services
 
                 _graphicsApiDetail = null;
                 _frameGenerationTechnology = null;
+                _lastFrameGenerationScan = 0;
                 _aggregator.Reset();
                 ResetSessionStats();
                 _latest = null;
@@ -215,6 +218,31 @@ namespace InfoPanel.FPS.Services
                     }
 
                     long now = Environment.TickCount64;
+                    if (now - _lastFrameGenerationScan >= 5000)
+                    {
+                        uint pid;
+                        lock (_gate)
+                        {
+                            pid = _currentPid;
+                        }
+
+                        if (pid != 0)
+                        {
+                            var technology = GraphicsApiDetector.DetectFrameGeneration(pid);
+                            lock (_gate)
+                            {
+                                if (_currentPid == pid
+                                    && !string.Equals(_frameGenerationTechnology, technology, StringComparison.Ordinal))
+                                {
+                                    _frameGenerationTechnology = technology;
+                                    Console.WriteLine($"NativePresentMonMetricsService: frame generation runtime = {technology ?? "none"}");
+                                }
+                            }
+                        }
+
+                        _lastFrameGenerationScan = now;
+                    }
+
                     if (now - lastPublish >= PublishIntervalMs)
                     {
                         _native!.PollTelemetry(out _telemetry);
