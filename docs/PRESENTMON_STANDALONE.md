@@ -10,9 +10,9 @@ Status: **core + native frame analysis implemented** (v1.5.0). Telemetry and fra
 - **Background capture:** the plugin treats the tracked PID as sticky. Alt-tabbing away from a still-running game, including when another fullscreen app is in the foreground, keeps the capture and sensors alive. Capture stops only when the process exits (or when `KeepTrackedAppWhileRunning` is disabled).
 - **Graphics API detail:** PresentMon's `PM_METRIC_PRESENT_RUNTIME` only returns DXGI or D3D9, so the plugin scans the game's loaded modules once per capture to label DirectX 10/11/12, Vulkan or OpenGL where the process permits it.
 - **Configuration:** `InfoPanel.FPS.dll.ini` is reloaded when saved. It controls process exclusions, fullscreen-only capture, background capture, and the no-capture text.
-- **Build:** `scripts/build-native.ps1` fetches the pinned PresentMon source, bootstraps the pinned vcpkg baseline and builds the DLL with the VS 2022 C++ toolchain. The release workflow runs it before the plugin build. The plugin output keeps `InfoPanel.FPS.dll` and the ini files at the root and moves all dependencies (including the native provider) into `lib\`. The main assembly keeps third-party types out of its metadata so InfoPanel's stock host can enumerate its types, then a module initializer resolves the `lib\` assemblies at runtime.
+- **Build:** `scripts/build-native.ps1` fetches the pinned PresentMon source, applies `scripts/patch-presentmon.ps1` for AMD FSR FG/NVIDIA DLSS frame types and optional-provider handling, bootstraps the pinned vcpkg baseline and builds the DLL with the VS 2022 C++ toolchain. The release workflow runs it before the plugin build. The plugin output keeps `InfoPanel.FPS.dll` and the ini files at the root and moves all dependencies (including the native provider) into `lib\`. The main assembly keeps third-party types out of its metadata so InfoPanel's stock host can enumerate its types, then a module initializer resolves the `lib\` assemblies at runtime.
 - **Telemetry:** the native provider links PresentMon's `ControlLib` providers (NVAPI/NVML/ADL/IGCL/WMI) on a dedicated polling thread and exposes GPU power/temperature/clock/memory, GPU utilization/fan and GPU throttling. CPU system metrics are intentionally not collected; CPU busy/wait/time remain per-frame PresentData fields.
-- **Still pending:** frame generation when the Intel-PresentMon provider is not available.
+- **Frame generation:** the wrapper enables the Intel-PresentMon provider and labels Intel XeFG, AMD AFMF/FSR FG and NVIDIA DLSS when the app/driver emits it. When the provider is absent, the plugin compares displayed FPS (`msBetweenDisplayChange`) with presented FPS and reports an estimated multiplier.
 
 ## 1. Goal
 
@@ -144,7 +144,7 @@ For GPU power/temperature/clock/memory only, `LibreHardwareMonitorLib` could rep
 1. **Standalone core (this branch):** in-process ETW, session at startup, provider toggle, per-swap-chain FPS/frame time/1%/0.1%/avg/min/max, sync interval.
 2. **Native frame-analysis wrapper:** build `PresentData` into `infopanel-presentmon.dll`; expose GPU busy/wait/time, display/GPU latency, present mode and frame type.
 3. **Telemetry:** link `ControlLib` providers (NVAPI/NVML/ADL/IGCL/WMI) into the wrapper and expose GPU power/temperature/clock/memory.
-4. **Frame generation:** enable the Intel-PresentMon provider and `MMIOFlipMultiPlaneOverlay3` handling in the wrapper; fall back to a heuristic when unavailable.
+4. **Frame generation (implemented):** enable the Intel-PresentMon provider and `MMIOFlipMultiPlaneOverlay3` handling in the wrapper, with an estimated displayed-vs-presented FPS fallback when the provider is unavailable.
 
 ## 9. .NET SDK and target framework
 
@@ -156,6 +156,6 @@ For GPU power/temperature/clock/memory only, `LibreHardwareMonitorLib` could rep
 
 - **Anti-cheat:** the startup-session/provider-toggle lifecycle is the best available approach, but it still requires ETW privileges and remains game-dependent. Test with EA AntiCheat, EAC, BattlEye, Vanguard, Ricochet and FACEIT.
 - **Native wrapper:** C++ build/ABI maintenance; must keep the wrapper and PresentMon source pinned.
-- **Frame generation:** exact detection needs the Intel provider or driver instrumentation; a standalone build may only approximate it.
+- **Frame generation:** exact labels need the Intel provider or driver instrumentation; the displayed-vs-presented fallback is an estimate and may not detect runtime frame generation that presents at display rate.
 - **Multi-swap-chain apps:** the primary-chain heuristic is correct for games; browsers/overlays need window matching or a manual selection.
 - **Telemetry:** vendor APIs vary by GPU/driver; metrics must remain availability-driven.

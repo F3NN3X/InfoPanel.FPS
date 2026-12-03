@@ -11,7 +11,7 @@ using InfoPanel.Plugins;
  * Author: F3NN3X
  * Description: Standalone InfoPanel FPS plugin. It uses a native PresentData provider built from Intel PresentMon 2.6.0 in-process, with a managed ETW fallback. No PresentMon service or external process is required.
  * Changelog (Recent):
- *   - v1.5.0 (December 3, 2026): Replaced the PresentMonFps wrapper with a standalone capture stack. The native provider (PresentData/CommonUtilities) supplies CPU/GPU busy/wait/time, display/GPU latency, present mode, dropped frames and frame type; the managed ETW core supplies FPS/frame time/lows as a fallback. The ETW session is created at startup and providers are toggled only while tracking, mirroring PresentMon 2.5+'s anti-cheat lifecycle.
+ *   - v1.5.0 (December 3, 2026): Replaced the PresentMonFps wrapper with a standalone capture stack. The native provider (PresentData/CommonUtilities) supplies CPU/GPU busy/wait/time, display/GPU latency, present mode, dropped frames and frame type; the managed ETW core supplies FPS/frame time/lows as a fallback. The ETW session is created at startup and providers are toggled only while tracking, mirroring PresentMon 2.5+'s anti-cheat lifecycle. Frame generation is labelled from the Intel-PresentMon provider (including AMD FSR FG and NVIDIA DLSS) with a displayed-vs-presented FPS estimate when the provider is absent.
  *   - v1.1.0 (September 19, 2025): Architectural refactoring and reliability improvements.
  *     - Major refactoring using C# best practices with service-based architecture.
  *     - Split monolithic code into dedicated services: PerformanceMonitoringService, WindowDetectionService, SystemInformationService, SensorManagementService.
@@ -516,8 +516,10 @@ namespace InfoPanel.FPS
                 _sensorService.UpdatePerformanceSensors(metrics);
                 
                 Console.WriteLine($"Performance metrics updated - FPS: {metrics.Fps:F1}, " +
+                                $"Displayed FPS: {metrics.DisplayedFps:F1}, " +
                                 $"Frame Time: {metrics.FrameTime:F2}ms, " +
-                                $"1% Low: {metrics.OnePercentLowFps:F1}");
+                                $"1% Low: {metrics.OnePercentLowFps:F1}, " +
+                                $"Frame Gen: {metrics.FrameGeneration}");
             }
             catch (Exception ex)
             {

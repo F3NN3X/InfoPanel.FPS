@@ -248,6 +248,7 @@ namespace InfoPanel.FPS.Services
                 ZeroPointOnePercentLowFps = (float)snapshot.ZeroPointOnePercentLowFps,
                 PresentedFps = (float)snapshot.Fps,
                 ApplicationFps = (float)snapshot.Fps,
+                DisplayedFps = (float)snapshot.DisplayedFps,
                 AverageFps = _sessionFpsCount > 0 ? (float)(_sessionFpsSum / _sessionFpsCount) : 0,
                 MinFps = _sessionFpsMin,
                 MaxFps = _sessionFpsMax,
@@ -269,7 +270,7 @@ namespace InfoPanel.FPS.Services
                 AllowsTearing = snapshot.AllowsTearing ? "Yes" : "No",
                 PresentMode = TranslatePresentMode(snapshot.PresentMode),
                 DisplayMode = DeriveDisplayMode(snapshot.PresentMode),
-                FrameGeneration = TranslateFrameType(snapshot.FrameType),
+                FrameGeneration = TranslateFrameGeneration(snapshot),
                 GraphicsApi = DescribeGraphicsApi(snapshot.Runtime, _graphicsApiDetail),
                 Status = _status,
                 FrameTimeCount = snapshot.FrameTimeCount,
@@ -338,16 +339,36 @@ namespace InfoPanel.FPS.Services
             };
         }
 
-        private static string TranslateFrameType(int frameType) => frameType switch
+        private static string TranslateFrameGeneration(NativeFrameAggregator.Snapshot snapshot)
         {
-            0 => "Not set",
-            1 => "Unspecified",
-            2 => "Application",
-            3 => "Repeated",
-            50 => "Intel XeFG",
-            100 => "AMD AFMF",
-            _ => "None",
-        };
+            switch (snapshot.FrameType)
+            {
+                case 50:
+                    return "Intel XeFG";
+                case 100:
+                    return "AMD AFMF";
+                case 101:
+                    return "AMD FSR FG";
+                case 150:
+                    return "NVIDIA DLSS";
+                case 1:
+                    return "Unknown";
+            }
+
+            // Without the Intel-PresentMon instrumentation provider, the frame type is
+            // unavailable. Compare displayed frames against presented frames instead:
+            // frame generation shows more display changes than application presents.
+            if (snapshot.DisplayedFps > 0 && snapshot.Fps > 0)
+            {
+                double ratio = snapshot.DisplayedFps / snapshot.Fps;
+                if (ratio >= 1.25 && snapshot.DisplayedFps - snapshot.Fps >= 5)
+                    return $"Active ~{ratio:0.0}x (estimated)";
+            }
+
+            return snapshot.FrameType == 2 || snapshot.FrameType == 3
+                ? "Off"
+                : "Not reported";
+        }
 
         private static string GetPluginDirectory()
         {

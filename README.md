@@ -21,7 +21,7 @@ Both paths create the ETW session once at plugin startup. Providers are enabled 
 * **Frame metrics:** displayed FPS, frame time, 1% low, 0.1% low, average/min/max FPS.
 * **CPU/GPU timings:** CPU busy/wait, GPU busy/wait/time, GPU latency, display latency.
 * **Frame classification:** present mode, display mode, graphics API, sync interval, tearing, dropped frames, animation error.
-* **Frame generation:** reported when the Intel PresentMon instrumentation provider is available (currently falls back to "Not set" otherwise).
+* **Frame generation:** exact labels when the Intel-PresentMon instrumentation provider reports them (Intel XeFG, AMD AFMF, AMD FSR FG, NVIDIA DLSS). Without provider instrumentation, the plugin compares displayed FPS against presented FPS and reports an estimated multiplier when they differ.
 * **Per-swap-chain tracking:** a process can have multiple swap chains (browsers, overlays). The plugin keeps a buffer per chain and reports the primary one, avoiding inflated FPS and sub-millisecond outliers.
 * **Display information:** window title, resolution, refresh rate and GPU name.
 * **Background capture:** monitoring continues while the tracked game keeps running after an alt-tab, and stops when the process exits or a different fullscreen app takes over.
@@ -88,7 +88,8 @@ The `FPS` container exposes:
 | `gpu temperature` | °C | PresentMon ControlLib telemetry |
 | `gpu clock` | MHz | PresentMon ControlLib telemetry |
 | `gpu memory used` | MB | PresentMon ControlLib telemetry |
-| `present mode`, `display-mode`, `frame generation` | text | PresentData |
+| `present mode`, `display-mode` | text | PresentData |
+| `frame generation` | text | PresentData provider or displayed/presented FPS estimate |
 | `graphics-api` | text | PresentData runtime + process module scan |
 | `sync interval`, `tearing` | text | PresentData |
 | `windowtitle` | text | Fullscreen window detection |
@@ -105,7 +106,7 @@ GPU power/temperature/clock/memory and utilization are populated by the native p
 dotnet build InfoPanel.FPS.sln -c Release
 ```
 
-`build-native.ps1` downloads the pinned PresentMon 2.6.0 source, bootstraps the pinned vcpkg baseline, builds `native/PresentMonData`, and writes `native/bin/Release/infopanel-presentmon.dll`. The plugin project copies that DLL into the release folder when present. If it is absent, the plugin still builds and uses the managed ETW fallback.
+`build-native.ps1` downloads the pinned PresentMon 2.6.0 source, applies `scripts/patch-presentmon.ps1` (AMD FSR FG/NVIDIA DLSS frame types and optional-provider handling), bootstraps the pinned vcpkg baseline, builds `native/PresentMonData`, and writes `native/bin/Release/infopanel-presentmon.dll`. The plugin project copies that DLL into the release folder when present. If it is absent, the plugin still builds and uses the managed ETW fallback.
 
 The build writes the plugin folder and zip to `InfoPanel.FPS\bin\Release\net8.0-windows\`. The post-build step moves every dependency into `lib\`, leaving only `InfoPanel.FPS.dll` and `PluginInfo.ini` at the plugin root.
 
@@ -118,7 +119,6 @@ The `Release Build` workflow builds the native provider, builds the plugin with 
 
 ## Roadmap
 
-* **Frame generation:** bundle/register the Intel-PresentMon instrumentation provider or use `MMIOFlipMultiPlaneOverlay3` where available.
 * **Anti-cheat validation:** test EA AntiCheat, EAC, BattlEye, Vanguard, Ricochet and FACEIT.
 
 See `docs/PRESENTMON_STANDALONE.md` for the source-level investigation and phased plan.

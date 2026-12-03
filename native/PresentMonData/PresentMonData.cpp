@@ -371,26 +371,49 @@ extern "C"
             g_consumer->SetEventProcessingEnabled(true);
         }
 
-        const auto status = g_traceSession->StartProviders();
+        auto status = g_traceSession->StartProviders();
         if (status != ERROR_SUCCESS)
         {
-            // The Intel-PresentMon / NVIDIA PCL providers are optional. Retry with only the
-            // system providers so frame analysis still works on machines without them.
+            // Optional providers can fail on systems without the vendor instrumentation.
+            // Disable them incrementally so frame-type tracking survives whenever possible.
             g_traceSession->StopProviders();
 
             if (g_consumer)
-            {
-                g_consumer->mTrackFrameType = false;
-                g_consumer->mTrackAppTiming = false;
                 g_consumer->mTrackPcLatency = false;
+
+            status = g_traceSession->StartProviders();
+            if (status != ERROR_SUCCESS)
+            {
+                g_traceSession->StopProviders();
+
+                if (g_consumer)
+                {
+                    g_consumer->mTrackPcLatency = false;
+                    g_consumer->mTrackAppTiming = false;
+                }
+
+                status = g_traceSession->StartProviders();
             }
 
-            const auto retryStatus = g_traceSession->StartProviders();
-            if (retryStatus != ERROR_SUCCESS)
+            if (status != ERROR_SUCCESS)
             {
-                SetError("failed to enable PresentMon providers: " + std::to_string(retryStatus));
+                g_traceSession->StopProviders();
+
+                if (g_consumer)
+                {
+                    g_consumer->mTrackPcLatency = false;
+                    g_consumer->mTrackAppTiming = false;
+                    g_consumer->mTrackFrameType = false;
+                }
+
+                status = g_traceSession->StartProviders();
+            }
+
+            if (status != ERROR_SUCCESS)
+            {
+                SetError("failed to enable PresentMon providers: " + std::to_string(status));
                 g_targetPid.store(0);
-                return static_cast<int>(retryStatus);
+                return static_cast<int>(status);
             }
         }
 

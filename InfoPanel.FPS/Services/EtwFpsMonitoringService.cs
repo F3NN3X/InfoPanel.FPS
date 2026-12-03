@@ -216,6 +216,7 @@ namespace InfoPanel.FPS.Services
                 MaxFps = _sessionFpsMax,
                 SyncInterval = fresh ? Math.Max(0, syncInterval).ToString() : "-",
                 GraphicsApi = graphicsApi,
+                FrameGeneration = "Not reported",
                 Status = status,
                 FrameTimeCount = frameTimeCount,
             };

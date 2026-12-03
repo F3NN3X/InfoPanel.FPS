@@ -16,6 +16,7 @@ namespace InfoPanel.FPS.Services
 
         public readonly record struct Snapshot(
             double Fps,
+            double DisplayedFps,
             double FrameTimeMs,
             double OnePercentLowFps,
             double ZeroPointOnePercentLowFps,
@@ -40,6 +41,7 @@ namespace InfoPanel.FPS.Services
 
         private readonly record struct FrameSample(
             double FrameTimeMs,
+            double DisplayedFrameTimeMs,
             double GpuBusyMs,
             double GpuWaitMs,
             double GpuTimeMs,
@@ -93,6 +95,7 @@ namespace InfoPanel.FPS.Services
 
             chain.Samples[chain.Index] = new FrameSample(
                 frameTime,
+                frame.ms_between_display_change,
                 frame.ms_gpu_busy,
                 frame.ms_gpu_wait,
                 frame.ms_gpu_time,
@@ -125,6 +128,8 @@ namespace InfoPanel.FPS.Services
 
             double totalFrameTime = 0;
             int windowFrames = 0;
+            double totalDisplayedFrameTime = 0;
+            int displayedFrameCount = 0;
 
             double gpuBusy = 0, gpuWait = 0, gpuTime = 0;
             double cpuBusy = 0, cpuWait = 0;
@@ -143,6 +148,11 @@ namespace InfoPanel.FPS.Services
 
                 totalFrameTime += sample.FrameTimeMs;
                 windowFrames++;
+                if (double.IsFinite(sample.DisplayedFrameTimeMs) && sample.DisplayedFrameTimeMs > 0)
+                {
+                    totalDisplayedFrameTime += sample.DisplayedFrameTimeMs;
+                    displayedFrameCount++;
+                }
                 if (sample.Dropped)
                     dropped++;
 
@@ -165,6 +175,9 @@ namespace InfoPanel.FPS.Services
 
             double fps = windowFrames / (totalFrameTime / 1000.0);
             double averageFrameTime = totalFrameTime / windowFrames;
+            double displayedFps = displayedFrameCount > 0 && totalDisplayedFrameTime > 0
+                ? displayedFrameCount / (totalDisplayedFrameTime / 1000.0)
+                : 0;
             double onePercentLow = CalculateLowFps(chain, 0.99);
             double zeroPointOnePercentLow = CalculateLowFps(chain, 0.999);
 
@@ -173,6 +186,7 @@ namespace InfoPanel.FPS.Services
 
             return new Snapshot(
                 fps,
+                displayedFps,
                 averageFrameTime,
                 onePercentLow,
                 zeroPointOnePercentLow,

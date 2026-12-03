@@ -36,6 +36,12 @@ namespace InfoPanel.FPS.Models
         public float ApplicationFps { get; set; }
 
         /// <summary>
+        /// Frames actually displayed per second. When this is higher than the presented
+        /// rate, frame generation or display-side frame repetition is active.
+        /// </summary>
+        public float DisplayedFps { get; set; }
+
+        /// <summary>
         /// Average FPS since monitoring started.
         /// </summary>
         public float AverageFps { get; set; }
