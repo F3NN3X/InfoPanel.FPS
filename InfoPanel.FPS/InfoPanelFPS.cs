@@ -8,9 +8,9 @@ using InfoPanel.Plugins;
  * Plugin: InfoPanel.FPS
  * Version: 2.0.0
  * Author: F3NN3X
- * Description: Standalone InfoPanel FPS plugin. It captures DxgKrnl/D3D9 Present events in-process with ETW (no PresentMon service or external process) and reports FPS, frame time, 1% / 0.1% lows, average/min/max FPS, sync interval and the existing display sensors.
+ * Description: Standalone InfoPanel FPS plugin. It uses a native PresentData provider built from Intel PresentMon 2.6.0 in-process, with a managed ETW fallback. No PresentMon service or external process is required.
  * Changelog (Recent):
- *   - v2.0.0 (December 3, 2026): Replaced the PresentMonFps/TraceEvent wrapper with a standalone in-process ETW capture. The session is created at plugin startup (before games/anti-cheat) and providers are toggled only while tracking, mirroring PresentMon 2.5+'s service lifecycle. Adds per-swap-chain tracking, 1% / 0.1% lows, average/min/max FPS and sync interval.
+ *   - v2.0.0 (December 3, 2026): Replaced the PresentMonFps wrapper with a standalone capture stack. The native provider (PresentData/CommonUtilities) supplies CPU/GPU busy/wait/time, display/GPU latency, present mode, dropped frames and frame type; the managed ETW core supplies FPS/frame time/lows as a fallback. The ETW session is created at startup and providers are toggled only while tracking, mirroring PresentMon 2.5+'s anti-cheat lifecycle.
  *   - v1.1.0 (September 19, 2025): Architectural refactoring and reliability improvements.
  *     - Major refactoring using C# best practices with service-based architecture.
  *     - Split monolithic code into dedicated services: PerformanceMonitoringService, WindowDetectionService, SystemInformationService, SensorManagementService.
@@ -55,7 +55,7 @@ namespace InfoPanel.FPS
             : base(
                 "fps-plugin",
                 "InfoPanel.FPS",
-                "Standalone FPS plugin using in-process ETW capture for FPS, frame time and lows"
+                "Standalone FPS plugin using native PresentData and in-process ETW capture"
             )
         {
             // Critical: Add early logging for debugging
@@ -63,7 +63,7 @@ namespace InfoPanel.FPS
             Console.WriteLine("=== InfoPanel.FPS Constructor Called ===");
 
             // Initialize services - in a real DI scenario, these would be injected
-            _performanceService = new EtwFpsMonitoringService();
+            _performanceService = new HybridPerformanceMonitoringService();
             _windowDetectionService = new WindowDetectionService();
             _systemInfoService = new SystemInformationService();
             _sensorService = new SensorManagementService();

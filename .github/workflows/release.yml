@@ -22,6 +22,18 @@ jobs:
       with:
         dotnet-version: '11.0.x'
 
+    - name: Cache native PresentMon build
+      uses: actions/cache@v4
+      with:
+        path: |
+          native/.cache
+          native/build
+        key: native-presentmon-${{ runner.os }}-${{ hashFiles('native/PresentMonData/**', 'scripts/build-native.ps1') }}
+
+    - name: Build native PresentData provider
+      shell: pwsh
+      run: ./scripts/build-native.ps1
+
     - name: Restore dependencies
       run: dotnet restore InfoPanel.FPS/InfoPanel.FPS.csproj
 

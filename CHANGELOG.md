@@ -2,24 +2,29 @@
 
 ## v2.0.0 (December 3, 2026)
 
-- **Standalone in-process ETW capture**
+- **Standalone in-process capture**
   - Removed the `PresentMonFps` NuGet package and its separate TraceEvent capture path.
-  - Added a persistent `TraceEventSession` owned by the plugin. The session is created at plugin startup and providers are enabled/disabled only while tracking, mirroring PresentMon 2.5+'s service lifecycle (`StartTraceW` at startup, `EnableTraceEx2` on tracking) to avoid starting a trace after anti-cheat is running.
-  - Captures `DxgKrnl` Present events and the `D3D9` Present provider directly. No PresentMon service, CLI, or other external process is required.
+  - Added `infopanel-presentmon.dll`, a native provider built from Intel PresentMon 2.6.0's `PresentData` and `CommonUtilities`. It embeds the full frame analysis (CPU/GPU busy/wait/time, display/GPU latency, present mode, dropped frames, animation error, frame type) and runs entirely in-process.
+  - Added a managed `TraceEventSession` fallback used when the native provider is missing or cannot start.
+  - Both paths create the ETW session at plugin startup and enable/disable providers only while tracking, mirroring PresentMon 2.5+'s service lifecycle (`StartTraceW` at startup, `EnableTraceEx2` on tracking) to avoid starting a trace after anti-cheat is running.
+  - No PresentMon service, CLI, or other external process is required.
 
 - **Frame metrics**
   - Per-swap-chain tracking so multi-swap-chain processes (browsers, overlays) do not inflate FPS or produce sub-millisecond outliers.
   - FPS over the last second, frame time, 1% low, 0.1% low, average/min/max FPS.
-  - Sync interval from the Present event's `FlipInterval`, plus present flags.
-  - Existing sensor ids preserved; added `0.1% low`, `avg-fps`, `min-fps`, `max-fps`, `sync interval` and `status`.
+  - CPU busy/wait, GPU busy/wait/time, GPU latency, display latency, dropped frames and animation error.
+  - Present mode, display mode, graphics API, sync interval, tearing and frame type.
+  - Existing sensor ids preserved; added `0.1% low`, `avg-fps`, `min-fps`, `max-fps`, `sync interval`, `status` and the CPU/GPU timing sensors.
 
 - **Build**
-  - Added `global.json` pinning the latest .NET SDK (11.0.100) and updated the release workflow to use it.
+  - Added `scripts/build-native.ps1`, which downloads the pinned PresentMon 2.6.0 source, bootstraps a pinned vcpkg baseline and builds the native provider with the VS 2022 C++ toolchain.
+  - Added `global.json` pinning the latest .NET SDK (11.0.100) and updated the release workflow to use it and build the native provider.
   - The plugin still targets `net8.0-windows` because `InfoPanel.Plugins.dll` targets .NET 8.
   - Uses `Microsoft.Diagnostics.Tracing.TraceEvent` 4.0.2.
 
 - **Known gap**
-  - GPU/CPU telemetry, present mode, frame generation, GPU busy/wait/time and display/GPU latency require PresentMon's `PresentData`/`ControlLib` analysis. They are not populated by the standalone core yet; the plan is a small native provider DLL built from Intel's MIT-licensed code (see `docs/PRESENTMON_STANDALONE.md`).
+  - GPU power/temperature/clock/memory and CPU power/temperature/clock still need PresentMon's `ControlLib` vendor providers (NVAPI/NVML/ADL/IGCL/WMI); they are the next phase.
+  - Frame generation requires the Intel-PresentMon instrumentation provider or `MMIOFlipMultiPlaneOverlay3`; without it the frame type falls back to "Not set".
 
 ## v1.1.2 (October 13, 2025)
 

@@ -1,6 +1,14 @@
 # Standalone PresentMon integration: investigation and roadmap
 
-Status: **core implemented** (v2.0.0 branch `presentmon-etw-standalone`). Advanced metrics pending.
+Status: **core + native frame analysis implemented** (v2.0.0). Telemetry and frame-generation provider pending.
+
+## Implementation status (v2.0.0)
+
+- **Managed ETW core:** `EtwSessionHost`/`EtwFpsMonitoringService` create one `TraceEventSession` at startup and toggle DxgKrnl/D3D9 providers while tracking.
+- **Native frame analysis:** `infopanel-presentmon.dll` is built from PresentMon 2.6.0 `PresentData`/`CommonUtilities` and exposes `ipm_initialize`, `ipm_start_tracking`, `ipm_stop_tracking`, `ipm_poll` and `ipm_shutdown`. It uses `MetricsCalculator`/`UnifiedSwapChain` for CPU/GPU busy/wait/time, display/GPU latency, present mode, dropped frames and frame type.
+- **C# integration:** `NativePresentMonMetricsService` polls the native provider; `HybridPerformanceMonitoringService` uses it when available and falls back to the managed ETW service otherwise.
+- **Build:** `scripts/build-native.ps1` fetches the pinned PresentMon source, bootstraps the pinned vcpkg baseline and builds the DLL with the VS 2022 C++ toolchain. The release workflow runs it before the plugin build.
+- **Still pending:** GPU power/temperature/clock/memory and CPU telemetry (`ControlLib` NVAPI/NVML/ADL/IGCL/WMI), and frame generation when the Intel-PresentMon provider is not available.
 
 ## 1. Goal
 

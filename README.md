@@ -1,22 +1,28 @@
 # InfoPanel.FPS Plugin
 
-A standalone plugin for the InfoPanel app that displays real-time frame metrics for fullscreen applications.
+A standalone plugin for the InfoPanel app that displays real-time frame and hardware metrics for fullscreen applications.
 
-**Version:** 2.0.0
-
+**Version:** 2.0.0  
 **Author:** F3NN3X
 
 ## Overview
 
-InfoPanel.FPS captures `DxgKrnl` and `D3D9` Present events directly with ETW, inside the plugin process. It does **not** require the Intel PresentMon service, the PresentMon CLI, or any other external process.
+InfoPanel.FPS captures frame data in-process and does **not** require the Intel PresentMon service, the PresentMon CLI, or any other external process.
 
-The ETW session is created once when the plugin initialises at login. Providers are only enabled while a target is being tracked, and disabled again when it closes. This mirrors PresentMon 2.5+'s service lifecycle (`StartTraceW` at startup, `EnableTraceEx2` on tracking), which is the fix for games whose anti-cheat blocks a new trace session started after the game launches.
+It has two in-process paths:
+
+1. **Native PresentData provider (preferred):** `infopanel-presentmon.dll` is built from Intel's MIT-licensed PresentMon 2.6.0 `PresentData`/`CommonUtilities` code. It exposes the full frame analysis: CPU/GPU busy/wait/time, display/GPU latency, present mode, dropped frames, animation error and frame type.
+2. **Managed ETW fallback:** if the native DLL is missing or cannot start, the plugin falls back to its own `TraceEventSession` and reports FPS, frame time and lows.
+
+Both paths create the ETW session once at plugin startup. Providers are enabled only while a target is tracked, mirroring PresentMon 2.5+'s service lifecycle (`StartTraceW` at startup, `EnableTraceEx2` on tracking), which is the fix for games whose anti-cheat blocks a new trace session started after the game launches.
 
 ## Features
 
 * **Frame metrics:** displayed FPS, frame time, 1% low, 0.1% low, average/min/max FPS.
+* **CPU/GPU timings:** CPU busy/wait, GPU busy/wait/time, GPU latency, display latency.
+* **Frame classification:** present mode, display mode, graphics API, sync interval, tearing, dropped frames, animation error.
+* **Frame generation:** reported when the Intel PresentMon instrumentation provider is available (currently falls back to "Not set" otherwise).
 * **Per-swap-chain tracking:** a process can have multiple swap chains (browsers, overlays). The plugin keeps a buffer per chain and reports the primary one, avoiding inflated FPS and sub-millisecond outliers.
-* **Present data from ETW:** sync interval (`FlipInterval`) and present flags are read from the DxgKrnl Present event.
 * **Display information:** window title, resolution, refresh rate and GPU name.
 * **Automatic fullscreen detection** and cleanup when the application closes.
 * **Existing sensor ids preserved** for dashboard compatibility.
@@ -28,11 +34,19 @@ The ETW session is created once when the plugin initialises at login. Providers 
 * .NET 8 runtime
 * InfoPanel should run elevated, or the user must be in the **Performance Log Users** group, so ETW sessions can be created
 
+### Build requirements (native provider)
+
+* Visual Studio 2022 with **Desktop development with C++**
+* vcpkg (the build script bootstraps the pinned baseline)
+* .NET SDK 11 (pinned in `global.json`)
+
+The native DLL links the static C runtime (`/MT`), so end users do not need a Visual C++ redistributable.
+
 ## Installation
 
 1. Download the latest release from GitHub.
 2. Import the ZIP into InfoPanel via **Import Plugin Archive**.
-3. The plugin creates its ETW session and begins monitoring fullscreen applications.
+3. The plugin starts its ETW session and begins monitoring fullscreen applications.
 
 ## Sensors
 
@@ -45,22 +59,29 @@ The `FPS` container exposes:
 | `0.1% low` | FPS | 99.9th-percentile frame time |
 | `current frame time` | ms | Average frame time over the last second |
 | `avg-fps`, `min-fps`, `max-fps` | FPS | Session samples |
-| `presented fps`, `application fps` | FPS | Same as FPS in standalone mode |
-| `sync interval` | text | `FlipInterval` from the Present event |
+| `presented fps`, `application fps` | FPS | Same as FPS in the current implementation |
+| `gpu busy`, `gpu wait`, `gpu time` | ms | PresentData |
+| `cpu busy`, `cpu wait` | ms | PresentData |
+| `display latency`, `gpu latency` | ms | PresentData |
+| `animation error` | ms | PresentData |
+| `dropped frames` | % | PresentData |
+| `present mode`, `display-mode`, `graphics-api`, `frame generation` | text | PresentData |
+| `sync interval`, `tearing` | text | PresentData |
 | `windowtitle` | text | Fullscreen window detection |
 | `resolution`, `refreshrate` | text / Hz | Primary display |
-| `gpu-name` | text | WMI |
-| `status` | text | ETW session state |
+| `gpu-name` | text | WMI / PresentData |
+| `status` | text | Capture state |
 
-The GPU/CPU telemetry, present-mode, frame-generation, GPU busy/wait/time and latency sensors remain in the UI but are not populated by the standalone core yet. See the roadmap below.
+GPU power, temperature, clock, memory, and CPU power/temperature/clock remain at `0` until the telemetry phase (PresentMon `ControlLib` NVAPI/NVML/ADL/IGCL/WMI providers) is integrated.
 
 ## Build
 
-The repository pins the latest .NET SDK in `global.json` (currently 11.0.100) and targets `net8.0-windows` for InfoPanel compatibility.
-
 ```powershell
+./scripts/build-native.ps1
 dotnet build InfoPanel.FPS.sln -c Release
 ```
+
+`build-native.ps1` downloads the pinned PresentMon 2.6.0 source, bootstraps the pinned vcpkg baseline, builds `native/PresentMonData`, and writes `native/bin/Release/infopanel-presentmon.dll`. The plugin project copies that DLL into the release folder when present. If it is absent, the plugin still builds and uses the managed ETW fallback.
 
 The build writes the plugin folder and zip to `InfoPanel.FPS\bin\Release\net8.0-windows\`.
 
@@ -69,23 +90,19 @@ The build writes the plugin folder and zip to `InfoPanel.FPS\bin\Release\net8.0-
 1. Bump `<Version>` in `InfoPanel.FPS/InfoPanel.FPS.csproj` and `Version` in `PluginInfo.ini`, and add a `CHANGELOG.md` entry.
 2. Commit, then push a tag: `git tag vX.Y.Z && git push origin vX.Y.Z`.
 
-The `Release Build` workflow builds the plugin with the latest SDK and publishes the zip as a GitHub release.
+The `Release Build` workflow builds the native provider, builds the plugin with the latest SDK, and publishes the zip as a GitHub release.
 
-## Roadmap: advanced metrics without a service
+## Roadmap
 
-The raw `DxgKrnl` Present event gives timestamps, process/thread ids, `hWindow`, `hContext`, `hSrcAllocHandle`, `FlipInterval` and present flags. It does **not** give GPU busy/wait/time, display/GPU latency, present mode or frame generation; those require PresentMon's correlation of many additional ETW events.
+* **GPU/CPU telemetry:** link PresentMon's `ControlLib` providers (NVAPI/NVML/ADL/IGCL/WMI) into the native provider for GPU power/temperature/clock/memory and CPU telemetry.
+* **Frame generation:** bundle/register the Intel-PresentMon instrumentation provider or use `MMIOFlipMultiPlaneOverlay3` where available.
+* **Anti-cheat validation:** test EA AntiCheat, EAC, BattlEye, Vanguard, Ricochet and FACEIT.
 
-The planned next step is a small native provider DLL built from Intel's MIT-licensed `PresentData` library (and, for telemetry, `ControlLib`), exposed through a C API and P/Invoked by the plugin. That keeps everything in-process while reusing Intel's tested analysis for:
-
-* GPU busy/wait/time and display/GPU latency
-* present mode and frame generation
-* GPU power/temperature/clock/memory via NVAPI/NVML/ADL/IGCL/WMI
-
-See `docs/PRESENTMON_STANDALONE.md` for the source-level investigation and the phased plan.
+See `docs/PRESENTMON_STANDALONE.md` for the source-level investigation and phased plan.
 
 ## Notes
 
 * **Anti-cheat:** the session-at-startup/provider-toggle lifecycle is the same one PresentMon 2.5+ uses. Compatibility still varies by game and anti-cheat; start InfoPanel before the game.
 * **OpenGL/Vulkan:** present events are captured through the DxgKrnl path; D3D9 games use the D3D9 provider.
-* **Dependencies:** `Microsoft.Diagnostics.Tracing.TraceEvent` (MIT).
+* **Dependencies:** `Microsoft.Diagnostics.Tracing.TraceEvent` (MIT) plus the bundled native provider built from PresentMon (MIT).
 * For detailed version history, see `CHANGELOG.md`.

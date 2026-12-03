@@ -112,6 +112,15 @@
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
       <TargetPath>PluginInfo.ini</TargetPath>
     </None>
+    <!-- Native PresentData provider. Built by scripts/build-native.ps1; optional (managed ETW fallback). -->
+    <None Include="..\native\bin\Release\infopanel-presentmon.dll" Condition="Exists('..\native\bin\Release\infopanel-presentmon.dll')">
+      <Link>infopanel-presentmon.dll</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="..\native\bin\Release\PresentMon-LICENSE.txt" Condition="Exists('..\native\bin\Release\PresentMon-LICENSE.txt')">
+      <Link>PresentMon-LICENSE.txt</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
   </ItemGroup>
 
 </Project>
