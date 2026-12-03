@@ -28,6 +28,8 @@ namespace InfoPanel.FPS.Services
 
         public bool IsMonitoring => _active?.IsMonitoring ?? false;
 
+        public long TotalFramesReceived => _active?.TotalFramesReceived ?? 0;
+
         public string Status => _active?.Status ?? _native.Status;
 
         public void Initialize()

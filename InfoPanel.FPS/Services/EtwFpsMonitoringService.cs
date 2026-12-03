@@ -24,10 +24,22 @@ namespace InfoPanel.FPS.Services
         private long _sessionFpsCount;
         private float _sessionFpsMin;
         private float _sessionFpsMax;
+        private long _totalFramesReceived;
 
         public event Action<PerformanceMetrics>? MetricsUpdated;
 
         public bool IsMonitoring { get; private set; }
+
+        public long TotalFramesReceived
+        {
+            get
+            {
+                lock (_gate)
+                {
+                    return _totalFramesReceived;
+                }
+            }
+        }
 
         public string Status
         {
@@ -178,6 +190,14 @@ namespace InfoPanel.FPS.Services
             bool fresh = snapshot.LastPresentTimestamp != 0
                 && DateTime.Now.Ticks - snapshot.LastPresentTimestamp < TimeSpan.FromSeconds(2).Ticks;
 
+            if (fresh)
+            {
+                lock (_gate)
+                {
+                    _totalFramesReceived++;
+                }
+            }
+
             double fps = fresh ? snapshot.Fps : 0;
             double frameTime = fresh ? snapshot.FrameTimeMs : 0;
             double onePercentLow = fresh ? snapshot.OnePercentLowFps : 0;
@@ -242,6 +262,7 @@ namespace InfoPanel.FPS.Services
             _sessionFpsCount = 0;
             _sessionFpsMin = 0;
             _sessionFpsMax = 0;
+            _totalFramesReceived = 0;
         }
 
         public void Dispose()

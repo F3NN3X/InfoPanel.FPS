@@ -40,6 +40,14 @@ namespace InfoPanel.FPS
     /// </summary>
     public class FpsPlugin : BasePlugin, IDisposable
     {
+        /// <summary>
+        /// How long a newly tracked app may run without producing a single PresentMon frame
+        /// before a different fullscreen app is allowed to take over. This covers launch stubs
+        /// and launchers that grab the foreground but never present (for example an editor
+        /// window briefly detected as fullscreen before the game starts).
+        /// </summary>
+        private static readonly TimeSpan NoFramesSwitchGrace = TimeSpan.FromSeconds(3);
+
         private readonly IPerformanceMonitoringService _performanceService;
         private readonly IWindowDetectionService _windowDetectionService;
         private readonly ISystemInformationService _systemInfoService;
@@ -47,7 +55,9 @@ namespace InfoPanel.FPS
         private readonly PluginConfigurationService _configurationService;
 
         private readonly MonitoringState _currentState = new();
+        private readonly SemaphoreSlim _transitionGate = new(1, 1);
         private CancellationTokenSource? _cancellationTokenSource;
+        private DateTime _monitoringStartedUtc = DateTime.UtcNow;
         private bool _disposed;
 
         /// <summary>
@@ -190,6 +200,12 @@ namespace InfoPanel.FPS
                         Console.WriteLine($"UpdateAsync: Monitored process {trackedPid} lost foreground focus and background capture is disabled");
                         await StopMonitoringAsync().ConfigureAwait(false);
                     }
+                    else if (foregroundPid != 0 && foregroundPid != trackedPid
+                             && _performanceService.TotalFramesReceived == 0
+                             && DateTime.UtcNow - _monitoringStartedUtc >= NoFramesSwitchGrace)
+                    {
+                        await SwitchTrackingAsync(foregroundPid, currentWindow!, "UpdateAsync").ConfigureAwait(false);
+                    }
                     else if (foregroundPid != 0 && foregroundPid != trackedPid)
                     {
                         if (configuration.KeepTrackedAppWhileRunning)
@@ -304,6 +320,12 @@ namespace InfoPanel.FPS
                         _currentState.IsMonitoring = true;
                         _currentState.Performance = new PerformanceMetrics();
                         await StartMonitoringAsync(foregroundPid).ConfigureAwait(false);
+                    }
+                    else if (foregroundPid != 0 && foregroundPid != trackedPid
+                             && _performanceService.TotalFramesReceived == 0
+                             && DateTime.UtcNow - _monitoringStartedUtc >= NoFramesSwitchGrace)
+                    {
+                        await SwitchTrackingAsync(foregroundPid, currentWindow!, "Continuous monitoring").ConfigureAwait(false);
                     }
                     else if (_performanceService.IsMonitoring)
                     {
@@ -463,11 +485,42 @@ namespace InfoPanel.FPS
                 await _performanceService.StartMonitoringAsync(processId, cancellationToken).ConfigureAwait(false);
 
                 Console.WriteLine($"StartMonitoringAsync: Performance service IsMonitoring: {_performanceService.IsMonitoring}");
+                _monitoringStartedUtc = DateTime.UtcNow;
             }
             catch (Exception ex)
             {
                 Console.WriteLine($"StartMonitoringAsync: Error starting monitoring for PID {processId}: {ex}");
                 _currentState.IsMonitoring = false;
+            }
+        }
+
+        /// <summary>
+        /// Takes over tracking with the fullscreen app currently in the foreground when the
+        /// tracked process has not produced any PresentMon frames.
+        /// </summary>
+        private async Task SwitchTrackingAsync(uint foregroundPid, WindowInformation currentWindow, string source)
+        {
+            // Both UpdateAsync and the continuous loop can observe the same switch; only one
+            // of them should stop/start the capture.
+            if (!await _transitionGate.WaitAsync(0).ConfigureAwait(false))
+                return;
+
+            try
+            {
+                uint previousPid = _currentState.Window.ProcessId;
+                Console.WriteLine($"{source}: tracked PID {previousPid} has no frames; switching capture to foreground PID {foregroundPid}");
+                PluginDebugLog.Write($"{source} switch: tracked pid={previousPid} produced no frames; switching to foreground pid={foregroundPid}");
+
+                await StopMonitoringAsync().ConfigureAwait(false);
+
+                _currentState.Window = currentWindow;
+                _currentState.IsMonitoring = true;
+                _currentState.Performance = new PerformanceMetrics();
+                await StartMonitoringAsync(foregroundPid).ConfigureAwait(false);
+            }
+            finally
+            {
+                _transitionGate.Release();
             }
         }
 
@@ -594,6 +647,7 @@ namespace InfoPanel.FPS
                         // Cancel any ongoing operations
                         _cancellationTokenSource?.Cancel();
                         _cancellationTokenSource?.Dispose();
+                        _transitionGate.Dispose();
 
                         Console.WriteLine("FpsPlugin disposed successfully");
                     }

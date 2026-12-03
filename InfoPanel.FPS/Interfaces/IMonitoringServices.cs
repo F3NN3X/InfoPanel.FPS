@@ -18,6 +18,12 @@ namespace InfoPanel.FPS.Interfaces
         bool IsMonitoring { get; }
 
         /// <summary>
+        /// Total PresentMon frames observed since tracking started. Zero means the tracked
+        /// process has produced no frames yet (launcher, splash screen, or blocked capture).
+        /// </summary>
+        long TotalFramesReceived { get; }
+
+        /// <summary>
         /// Human-readable PresentMon host status (running, starting, unavailable: reason).
         /// </summary>
         string Status { get; }

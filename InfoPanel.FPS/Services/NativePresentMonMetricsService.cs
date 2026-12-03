@@ -36,6 +36,7 @@ namespace InfoPanel.FPS.Services
         private long _sessionFpsCount;
         private float _sessionFpsMin;
         private float _sessionFpsMax;
+        private long _totalFramesReceived;
 
         public event Action<PerformanceMetrics>? MetricsUpdated;
 
@@ -47,6 +48,17 @@ namespace InfoPanel.FPS.Services
 
         public bool IsMonitoring { get; private set; }
         public bool IsAvailable => _native != null && _initialized;
+
+        public long TotalFramesReceived
+        {
+            get
+            {
+                lock (_gate)
+                {
+                    return _totalFramesReceived;
+                }
+            }
+        }
 
         public string Status
         {
@@ -220,6 +232,10 @@ namespace InfoPanel.FPS.Services
                     if (rc == 0 && count > 0)
                     {
                         framesSinceLog += count;
+                        lock (_gate)
+                        {
+                            _totalFramesReceived += count;
+                        }
                         for (int i = 0; i < count; i++)
                             _aggregator.Add(_pollBuffer[i]);
                     }
@@ -228,7 +244,7 @@ namespace InfoPanel.FPS.Services
                     if (now - lastPollLog >= 5000)
                     {
                         PluginDebugLog.Write(
-                            $"Poll: frames={framesSinceLog}, fps={_latest?.Fps ?? 0:F1}, " +
+                            $"Poll: pid={_currentPid}, frames={framesSinceLog}, fps={_latest?.Fps ?? 0:F1}, " +
                             $"displayed={_latest?.DisplayedFps ?? 0:F1}, status={_status}");
                         framesSinceLog = 0;
                         lastPollLog = now;
@@ -327,6 +343,7 @@ namespace InfoPanel.FPS.Services
             _sessionFpsCount = 0;
             _sessionFpsMin = 0;
             _sessionFpsMax = 0;
+            _totalFramesReceived = 0;
         }
 
         private static string TranslatePresentMode(int mode) => mode switch
