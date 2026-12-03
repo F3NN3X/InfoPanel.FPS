@@ -8,6 +8,7 @@ namespace InfoPanel.FPS.Configuration
     public sealed class PluginConfiguration
     {
         public const string DefaultNoCaptureText = "Nothing to capture";
+        public const string DefaultCsvLogPath = "InfoPanel.FPS-frames.csv";
 
         private static readonly string[] DefaultExcludedProcesses =
         {
@@ -100,7 +101,13 @@ namespace InfoPanel.FPS.Configuration
             bool enableFrameTypeProvider = ParseBool(Get("EnableFrameTypeProvider"), true);
             bool enableCsvLog = ParseBool(Get("EnableCsvLog"), false);
 
-            string csvLogPath = Get("CsvLogPath")?.Trim() ?? string.Empty;
+            string? csvLogPathValue = Get("CsvLogPath");
+            string csvLogPath = csvLogPathValue == null
+                ? DefaultCsvLogPath
+                : csvLogPathValue.Trim();
+            if (csvLogPath.Length == 0)
+                csvLogPath = DefaultCsvLogPath;
+
             bool debugLog = ParseBool(Get("DebugLog"), true);
 
             string? noCaptureText = Get("NoCaptureText");
@@ -131,7 +138,7 @@ namespace InfoPanel.FPS.Configuration
                 keepTrackedAppWhileRunning: true,
                 enableFrameTypeProvider: true,
                 enableCsvLog: false,
-                csvLogPath: string.Empty,
+                csvLogPath: DefaultCsvLogPath,
                 debugLog: true,
                 DefaultNoCaptureText);
         }

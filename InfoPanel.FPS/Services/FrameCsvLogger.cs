@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using InfoPanel.FPS.Configuration;
 using InfoPanel.FPS.Native;
 
 namespace InfoPanel.FPS.Services
@@ -11,7 +12,7 @@ namespace InfoPanel.FPS.Services
     /// </summary>
     public sealed class FrameCsvLogger : IDisposable
     {
-        public const string DefaultFileName = "InfoPanel.FPS-frames.csv";
+        public const string DefaultFileName = PluginConfiguration.DefaultCsvLogPath;
 
         private static readonly string[] FrameColumns =
         {

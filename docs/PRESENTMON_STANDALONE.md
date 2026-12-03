@@ -22,7 +22,7 @@ Make InfoPanel.FPS standalone:
 - No Intel PresentMon service, CLI, or other external process.
 - Capture frame data in-process.
 - Keep the anti-cheat-safe ETW lifecycle introduced in PresentMon 2.5+.
-- Eventually expose the full metric set (GPU busy/wait/time, display/GPU latency, present mode, frame generation, GPU power/temperature/clock/memory) without the service.
+- Expose the full PresentMon metric set (frame, CPU/GPU/video timing, latency, PSO, present metadata and GPU telemetry) without the service. Implemented.
 
 ## 2. What was measured
 
@@ -140,12 +140,13 @@ The wrapper owns `PMTraceSession`/`PMTraceConsumer`, so the anti-cheat lifecycle
 
 For GPU power/temperature/clock/memory only, `LibreHardwareMonitorLib` could replace `ControlLib`. It is in-process, but some of its paths use a kernel driver. That is a different anti-cheat risk profile than Intel's vendor-API approach. Prefer the vendor APIs used by `ControlLib`.
 
-## 8. Phased plan
+## 8. Phased plan (all phases implemented)
 
-1. **Standalone core (this branch):** in-process ETW, session at startup, provider toggle, per-swap-chain FPS/frame time/1%/0.1%/avg/min/max, sync interval.
-2. **Native frame-analysis wrapper:** build `PresentData` into `infopanel-presentmon.dll`; expose GPU busy/wait/time, display/GPU latency, present mode and frame type.
-3. **Telemetry:** link `ControlLib` providers (NVAPI/NVML/ADL/IGCL/WMI) into the wrapper and expose GPU power/temperature/clock/memory.
-4. **Frame generation (implemented):** enable the Intel-PresentMon provider and `MMIOFlipMultiPlaneOverlay3` handling in the wrapper. Without provider instrumentation the frame type is reported as unavailable; no heuristic is used.
+1. **Standalone core:** in-process ETW, session at startup, provider toggle, per-swap-chain FPS/frame time/1%/0.1%/avg/min/max, sync interval.
+2. **Native frame-analysis wrapper:** build `PresentData` into `infopanel-presentmon.dll`; expose every useful `FrameMetrics` field (CPU/GPU/video timing, display/GPU/render/PC/input/instrumented latency, animation, PSO compiles, present mode and metadata).
+3. **Telemetry:** link `ControlLib` providers (NVAPI/NVML/ADL/IGCL/WMI) into the wrapper and expose the full capability-gated GPU telemetry set.
+4. **Frame generation:** enable the Intel-PresentMon provider and `MMIOFlipMultiPlaneOverlay3` handling in the wrapper. Without provider instrumentation the frame type is reported as unavailable; no heuristic is used.
+5. **CSV logging:** optional per-frame CSV with every native frame field plus the latest telemetry snapshot.
 
 ## 9. .NET SDK and target framework
 

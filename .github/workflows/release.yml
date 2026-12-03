@@ -9,9 +9,17 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   build-and-release:
     runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: 1
+      DOTNET_NOLOGO: 1
 
     steps:
     - name: Checkout code
@@ -34,12 +42,6 @@ jobs:
       shell: pwsh
       run: ./scripts/build-native.ps1
 
-    - name: Restore dependencies
-      run: dotnet restore InfoPanel.FPS/InfoPanel.FPS.csproj
-
-    - name: Build Plugin
-      run: dotnet build InfoPanel.FPS/InfoPanel.FPS.csproj --configuration Release --no-restore
-
     - name: Get Version from Project
       id: get_version
       shell: pwsh
@@ -54,6 +56,25 @@ jobs:
         echo "Detected Version: '$version'"
         echo "VERSION=$version" >> $env:GITHUB_OUTPUT
 
+    - name: Check versions match
+      shell: pwsh
+      env:
+        VERSION: ${{ steps.get_version.outputs.VERSION }}
+      run: |
+        $pluginInfoVersion = Get-Content "InfoPanel.FPS/PluginInfo.ini" |
+            Where-Object { $_ -match '^\s*Version\s*=' } |
+            Select-Object -First 1
+        if ([string]::IsNullOrWhiteSpace($pluginInfoVersion)) {
+            Write-Error "Could not find Version in InfoPanel.FPS/PluginInfo.ini"
+            exit 1
+        }
+        $pluginInfoVersion = ($pluginInfoVersion -replace '^\s*Version\s*=\s*', '').Trim()
+        if ($pluginInfoVersion -ne $env:VERSION) {
+            Write-Error "PluginInfo.ini version '$pluginInfoVersion' does not match csproj version '$env:VERSION'"
+            exit 1
+        }
+        echo "PluginInfo.ini version matches: $pluginInfoVersion"
+
     - name: Check tag matches version
       if: startsWith(github.ref, 'refs/tags/')
       shell: pwsh
@@ -66,17 +87,74 @@ jobs:
             exit 1
         }
 
+    - name: Restore dependencies
+      run: dotnet restore InfoPanel.FPS/InfoPanel.FPS.csproj
+
+    - name: Build Plugin
+      run: dotnet build InfoPanel.FPS/InfoPanel.FPS.csproj --configuration Release --no-restore
+
+    - name: Verify plugin output
+      shell: pwsh
+      env:
+        VERSION: ${{ steps.get_version.outputs.VERSION }}
+      run: |
+        $output = "InfoPanel.FPS\bin\Release\net8.0-windows\InfoPanel.FPS-v$env:VERSION\InfoPanel.FPS"
+        $required = @(
+            "InfoPanel.FPS.dll",
+            "InfoPanel.FPS.dll.ini",
+            "PluginInfo.ini",
+            "lib\infopanel-presentmon.dll"
+        )
+        foreach ($relative in $required) {
+            $path = Join-Path $output $relative
+            if (-not (Test-Path $path)) {
+                Write-Error "Required plugin file missing: $path"
+                exit 1
+            }
+        }
+        Write-Host "Plugin output verified at $output"
+
     - name: Package Plugin
       shell: pwsh
+      env:
+        VERSION: ${{ steps.get_version.outputs.VERSION }}
       run: |
-        $version = "${{ steps.get_version.outputs.VERSION }}"
-        $sourcePath = "InfoPanel.FPS\bin\Release\net8.0-windows\InfoPanel.FPS-v$version\InfoPanel.FPS"
+        $version = $env:VERSION
+        $projectZip = "InfoPanel.FPS\bin\Release\net8.0-windows\InfoPanel.FPS-v$version.zip"
         $zipName = "InfoPanel.FPS-v$version.zip"
-        if (Test-Path $sourcePath) {
-            Compress-Archive -Path "$sourcePath" -DestinationPath $zipName -ErrorAction Stop
-        } else {
-            Write-Error "Build output directory not found at $sourcePath"
+        if (-not (Test-Path $projectZip)) {
+            Write-Error "Project ZIP not found at $projectZip"
             exit 1
+        }
+        Copy-Item $projectZip $zipName -Force
+        Write-Host "Packaged $zipName from $projectZip"
+
+    - name: Verify package contents
+      shell: pwsh
+      env:
+        VERSION: ${{ steps.get_version.outputs.VERSION }}
+      run: |
+        $zipName = "InfoPanel.FPS-v$env:VERSION.zip"
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        $zip = [System.IO.Compression.ZipFile]::OpenRead((Resolve-Path $zipName).Path)
+        try {
+            $names = $zip.Entries | ForEach-Object { $_.FullName.Replace('\', '/') }
+            $required = @(
+                "InfoPanel.FPS/InfoPanel.FPS.dll",
+                "InfoPanel.FPS/InfoPanel.FPS.dll.ini",
+                "InfoPanel.FPS/PluginInfo.ini",
+                "InfoPanel.FPS/lib/infopanel-presentmon.dll"
+            )
+            foreach ($entry in $required) {
+                if ($names -notcontains $entry) {
+                    Write-Error "Package $zipName is missing $entry"
+                    exit 1
+                }
+            }
+            $names | Sort-Object | Write-Host
+        }
+        finally {
+            $zip.Dispose()
         }
 
     - name: Upload artifact
@@ -84,6 +162,7 @@ jobs:
       with:
         name: InfoPanel.FPS-v${{ steps.get_version.outputs.VERSION }}
         path: InfoPanel.FPS-v${{ steps.get_version.outputs.VERSION }}.zip
+        if-no-files-found: error
 
     - name: Get Current Date
       id: get_date
@@ -93,13 +172,15 @@ jobs:
     - name: Extract Release Notes
       id: extract_release_notes
       shell: pwsh
+      env:
+        VERSION: ${{ steps.get_version.outputs.VERSION }}
       run: |
-        $version = "${{ steps.get_version.outputs.VERSION }}"
+        $version = [regex]::Escape($env:VERSION)
         $changelog = Get-Content "CHANGELOG.md"
         $recording = $false
         $notes = @()
         foreach ($line in $changelog) {
-            if ($line -match "^## \[?v?$([regex]::Escape($version))\]?") { $recording = $true; continue }
+            if ($line -match "^##\s+\[?v?$version\]?(?:\s|\(|$)") { $recording = $true; continue }
             if ($recording -and $line -match "^## ") { break }
             if ($recording) { $notes += $line }
         }
@@ -117,3 +198,4 @@ jobs:
         name: "v${{ steps.get_version.outputs.VERSION }} - ${{ steps.get_date.outputs.DATE }}"
         draft: false
         prerelease: false
+        fail_on_unmatched_files: true
