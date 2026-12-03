@@ -90,10 +90,6 @@ namespace InfoPanel.FPS.Constants
         public const string GpuTemperatureSensorId = "gpu temperature";
         public const string GpuClockSensorId = "gpu clock";
         public const string GpuMemoryUsedSensorId = "gpu memory used";
-        public const string CpuUtilizationSensorId = "cpu utilization";
-        public const string CpuPowerSensorId = "cpu power";
-        public const string CpuTemperatureSensorId = "cpu temperature";
-        public const string CpuClockSensorId = "cpu clock";
         public const string StatusSensorId = "status";
 
         public const string FpsSensorDisplayName = "Frames Per Second";
@@ -129,10 +125,6 @@ namespace InfoPanel.FPS.Constants
         public const string GpuTemperatureSensorDisplayName = "GPU Temperature";
         public const string GpuClockSensorDisplayName = "GPU Clock";
         public const string GpuMemoryUsedSensorDisplayName = "GPU Memory Used";
-        public const string CpuUtilizationSensorDisplayName = "CPU Utilization";
-        public const string CpuPowerSensorDisplayName = "CPU Power";
-        public const string CpuTemperatureSensorDisplayName = "CPU Temperature";
-        public const string CpuClockSensorDisplayName = "CPU Clock";
         public const string StatusSensorDisplayName = "PresentMon Status";
 
         public const string FpsUnit = "FPS";

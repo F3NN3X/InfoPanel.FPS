@@ -56,12 +56,7 @@ namespace InfoPanel.FPS.Native
         public double gpu_memory_size_mb;
         public double gpu_utilization_percent;
         public double gpu_fan_rpm;
-        public double cpu_utilization_percent;
-        public double cpu_frequency_mhz;
-        public double cpu_power_w;
-        public double cpu_temperature_c;
         public int gpu_available;
-        public int cpu_available;
     }
 
     /// <summary>

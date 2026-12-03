@@ -39,10 +39,6 @@ namespace InfoPanel.FPS.Services
         private readonly PluginSensor _gpuTemperatureSensor;
         private readonly PluginSensor _gpuClockSensor;
         private readonly PluginSensor _gpuMemoryUsedSensor;
-        private readonly PluginSensor _cpuUtilizationSensor;
-        private readonly PluginSensor _cpuPowerSensor;
-        private readonly PluginSensor _cpuTemperatureSensor;
-        private readonly PluginSensor _cpuClockSensor;
         private readonly PluginText _graphicsApiSensor;
         private readonly PluginText _presentModeSensor;
         private readonly PluginText _displayModeSensor;
@@ -218,34 +214,6 @@ namespace InfoPanel.FPS.Services
                 SensorConstants.MemoryUnit
             );
 
-            _cpuUtilizationSensor = new PluginSensor(
-                SensorConstants.CpuUtilizationSensorId,
-                SensorConstants.CpuUtilizationSensorDisplayName,
-                0,
-                SensorConstants.PercentUnit
-            );
-
-            _cpuPowerSensor = new PluginSensor(
-                SensorConstants.CpuPowerSensorId,
-                SensorConstants.CpuPowerSensorDisplayName,
-                0,
-                SensorConstants.PowerUnit
-            );
-
-            _cpuTemperatureSensor = new PluginSensor(
-                SensorConstants.CpuTemperatureSensorId,
-                SensorConstants.CpuTemperatureSensorDisplayName,
-                0,
-                SensorConstants.TemperatureUnit
-            );
-
-            _cpuClockSensor = new PluginSensor(
-                SensorConstants.CpuClockSensorId,
-                SensorConstants.CpuClockSensorDisplayName,
-                0,
-                SensorConstants.ClockUnit
-            );
-
             // Initialize text sensors
             _windowTitleSensor = new PluginText(
                 SensorConstants.WindowTitleSensorId,
@@ -349,10 +317,6 @@ namespace InfoPanel.FPS.Services
             container.Entries.Add(_gpuTemperatureSensor);
             container.Entries.Add(_gpuClockSensor);
             container.Entries.Add(_gpuMemoryUsedSensor);
-            container.Entries.Add(_cpuUtilizationSensor);
-            container.Entries.Add(_cpuPowerSensor);
-            container.Entries.Add(_cpuTemperatureSensor);
-            container.Entries.Add(_cpuClockSensor);
             container.Entries.Add(_windowTitleSensor);
             container.Entries.Add(_resolutionSensor);
             container.Entries.Add(_refreshRateSensor);
@@ -444,10 +408,6 @@ namespace InfoPanel.FPS.Services
                 _gpuTemperatureSensor.Value = 0;
                 _gpuClockSensor.Value = 0;
                 _gpuMemoryUsedSensor.Value = 0;
-                _cpuUtilizationSensor.Value = 0;
-                _cpuPowerSensor.Value = 0;
-                _cpuTemperatureSensor.Value = 0;
-                _cpuClockSensor.Value = 0;
 
                 // Reset information sensors to defaults
                 _windowTitleSensor.Value = SensorConstants.DefaultWindowTitle;
@@ -521,10 +481,6 @@ namespace InfoPanel.FPS.Services
                     _gpuTemperatureSensor.Value = metrics.GpuTemperatureCelsius;
                     _gpuClockSensor.Value = metrics.GpuClockMhz;
                     _gpuMemoryUsedSensor.Value = metrics.GpuMemoryUsedMb;
-                    _cpuUtilizationSensor.Value = metrics.CpuUtilizationPercent;
-                    _cpuPowerSensor.Value = metrics.CpuPowerWatts;
-                    _cpuTemperatureSensor.Value = metrics.CpuTemperatureCelsius;
-                    _cpuClockSensor.Value = metrics.CpuClockMhz;
 
                     Console.WriteLine($"Performance sensors updated - FPS: {metrics.Fps:F1}, " +
                                     $"Frame Time: {metrics.FrameTime:F2}ms, " +
@@ -555,10 +511,6 @@ namespace InfoPanel.FPS.Services
                     _gpuTemperatureSensor.Value = 0;
                     _gpuClockSensor.Value = 0;
                     _gpuMemoryUsedSensor.Value = 0;
-                    _cpuUtilizationSensor.Value = 0;
-                    _cpuPowerSensor.Value = 0;
-                    _cpuTemperatureSensor.Value = 0;
-                    _cpuClockSensor.Value = 0;
                 }
             }
             catch (Exception ex)
@@ -646,10 +598,6 @@ namespace InfoPanel.FPS.Services
                 [SensorConstants.GpuTemperatureSensorId] = _gpuTemperatureSensor.Value,
                 [SensorConstants.GpuClockSensorId] = _gpuClockSensor.Value,
                 [SensorConstants.GpuMemoryUsedSensorId] = _gpuMemoryUsedSensor.Value,
-                [SensorConstants.CpuUtilizationSensorId] = _cpuUtilizationSensor.Value,
-                [SensorConstants.CpuPowerSensorId] = _cpuPowerSensor.Value,
-                [SensorConstants.CpuTemperatureSensorId] = _cpuTemperatureSensor.Value,
-                [SensorConstants.CpuClockSensorId] = _cpuClockSensor.Value,
                 [SensorConstants.WindowTitleSensorId] = _windowTitleSensor.Value,
                 [SensorConstants.ResolutionSensorId] = _resolutionSensor.Value,
                 [SensorConstants.RefreshRateSensorId] = _refreshRateSensor.Value,

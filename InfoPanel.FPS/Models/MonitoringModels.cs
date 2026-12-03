@@ -131,26 +131,6 @@ namespace InfoPanel.FPS.Models
         public float GpuMemoryUsedMb { get; set; }
 
         /// <summary>
-        /// CPU utilization as a percentage.
-        /// </summary>
-        public float CpuUtilizationPercent { get; set; }
-
-        /// <summary>
-        /// CPU package power in watts.
-        /// </summary>
-        public float CpuPowerWatts { get; set; }
-
-        /// <summary>
-        /// CPU temperature in degrees Celsius.
-        /// </summary>
-        public float CpuTemperatureCelsius { get; set; }
-
-        /// <summary>
-        /// CPU clock in MHz.
-        /// </summary>
-        public float CpuClockMhz { get; set; }
-
-        /// <summary>
         /// GPU name reported by PresentMon introspection.
         /// </summary>
         public string GpuName { get; set; } = string.Empty;

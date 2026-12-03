@@ -92,12 +92,7 @@ extern "C" {
         double gpu_memory_size_mb;
         double gpu_utilization_percent;
         double gpu_fan_rpm;
-        double cpu_utilization_percent;
-        double cpu_frequency_mhz;
-        double cpu_power_w;
-        double cpu_temperature_c;
         int32_t gpu_available;
-        int32_t cpu_available;
     } ipm_telemetry;
 
     /* Copies the latest telemetry snapshot. Non-blocking. */

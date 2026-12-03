@@ -8,8 +8,8 @@ Status: **core + native frame analysis implemented** (v2.0.0). Telemetry and fra
 - **Native frame analysis:** `infopanel-presentmon.dll` is built from PresentMon 2.6.0 `PresentData`/`CommonUtilities` and exposes `ipm_initialize`, `ipm_start_tracking`, `ipm_stop_tracking`, `ipm_poll` and `ipm_shutdown`. It uses `MetricsCalculator`/`UnifiedSwapChain` for CPU/GPU busy/wait/time, display/GPU latency, present mode, dropped frames and frame type.
 - **C# integration:** `NativePresentMonMetricsService` polls the native provider; `HybridPerformanceMonitoringService` uses it when available and falls back to the managed ETW service otherwise.
 - **Build:** `scripts/build-native.ps1` fetches the pinned PresentMon source, bootstraps the pinned vcpkg baseline and builds the DLL with the VS 2022 C++ toolchain. The release workflow runs it before the plugin build.
-- **Telemetry:** the native provider links PresentMon's `ControlLib` providers (NVAPI/NVML/ADL/IGCL/WMI) on a dedicated polling thread and exposes GPU power/temperature/clock/memory, GPU utilization/fan and CPU utilization/clock. CPU power/temperature depend on platform support.
-- **Still pending:** CPU power/temperature on platforms without a usable provider, and frame generation when the Intel-PresentMon provider is not available.
+- **Telemetry:** the native provider links PresentMon's `ControlLib` providers (NVAPI/NVML/ADL/IGCL/WMI) on a dedicated polling thread and exposes GPU power/temperature/clock/memory, GPU utilization/fan and GPU throttling. CPU system metrics are intentionally not collected; CPU busy/wait/time remain per-frame PresentData fields.
+- **Still pending:** frame generation when the Intel-PresentMon provider is not available.
 
 ## 1. Goal
 
@@ -134,13 +134,13 @@ The wrapper owns `PMTraceSession`/`PMTraceConsumer`, so the anti-cheat lifecycle
 
 ## 7. Alternative: LibreHardwareMonitor for telemetry
 
-For GPU/CPU power/temperature/clock/memory only, `LibreHardwareMonitorLib` could replace `ControlLib`. It is in-process, but its CPU temperature path uses a kernel driver. That is a different anti-cheat risk profile than Intel's vendor-API approach. Prefer the vendor APIs used by `ControlLib`.
+For GPU power/temperature/clock/memory only, `LibreHardwareMonitorLib` could replace `ControlLib`. It is in-process, but some of its paths use a kernel driver. That is a different anti-cheat risk profile than Intel's vendor-API approach. Prefer the vendor APIs used by `ControlLib`.
 
 ## 8. Phased plan
 
 1. **Standalone core (this branch):** in-process ETW, session at startup, provider toggle, per-swap-chain FPS/frame time/1%/0.1%/avg/min/max, sync interval.
 2. **Native frame-analysis wrapper:** build `PresentData` into `infopanel-presentmon.dll`; expose GPU busy/wait/time, display/GPU latency, present mode and frame type.
-3. **Telemetry:** link `ControlLib` providers (NVAPI/NVML/ADL/IGCL/WMI) into the wrapper and expose GPU/CPU power/temperature/clock/memory.
+3. **Telemetry:** link `ControlLib` providers (NVAPI/NVML/ADL/IGCL/WMI) into the wrapper and expose GPU power/temperature/clock/memory.
 4. **Frame generation:** enable the Intel-PresentMon provider and `MMIOFlipMultiPlaneOverlay3` handling in the wrapper; fall back to a heuristic when unavailable.
 
 ## 9. .NET SDK and target framework

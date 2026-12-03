@@ -173,10 +173,6 @@ namespace
                     static_cast<int>(PM_METRIC_GPU_MEM_SIZE),
                     static_cast<int>(PM_METRIC_GPU_UTILIZATION),
                     static_cast<int>(PM_METRIC_GPU_FAN_SPEED),
-                    static_cast<int>(PM_METRIC_CPU_UTILIZATION),
-                    static_cast<int>(PM_METRIC_CPU_FREQUENCY),
-                    static_cast<int>(PM_METRIC_CPU_POWER),
-                    static_cast<int>(PM_METRIC_CPU_TEMPERATURE),
                 })
                 {
                     if (capability.Check(static_cast<PM_METRIC>(metric)) == 0)
@@ -225,7 +221,6 @@ namespace
         const int64_t qpc = pmon::util::GetCurrentTimestamp();
         ipm_telemetry t{};
         bool gpuAvailable = false;
-        bool cpuAvailable = false;
 
         gpuAvailable |= PollMetric(g_telemetry.routes, PM_METRIC_GPU_POWER, qpc, t.gpu_power_w);
         gpuAvailable |= PollMetric(g_telemetry.routes, PM_METRIC_GPU_TEMPERATURE, qpc, t.gpu_temperature_c);
@@ -246,13 +241,7 @@ namespace
             gpuAvailable = true;
         }
 
-        cpuAvailable |= PollMetric(g_telemetry.routes, PM_METRIC_CPU_UTILIZATION, qpc, t.cpu_utilization_percent);
-        cpuAvailable |= PollMetric(g_telemetry.routes, PM_METRIC_CPU_FREQUENCY, qpc, t.cpu_frequency_mhz);
-        cpuAvailable |= PollMetric(g_telemetry.routes, PM_METRIC_CPU_POWER, qpc, t.cpu_power_w);
-        cpuAvailable |= PollMetric(g_telemetry.routes, PM_METRIC_CPU_TEMPERATURE, qpc, t.cpu_temperature_c);
-
         t.gpu_available = gpuAvailable ? 1 : 0;
-        t.cpu_available = cpuAvailable ? 1 : 0;
 
         std::lock_guard<std::mutex> lock(g_telemetryMutex);
         g_telemetry.snapshot = t;

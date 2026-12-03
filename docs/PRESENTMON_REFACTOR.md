@@ -317,10 +317,6 @@ already looks for where one exists.
 | `gpu memory used` | GPU Memory Used | MB | GPU telemetry | new |
 | `gpu fan` | GPU Fan | RPM | GPU telemetry | new |
 | `gpu throttling` | GPU Throttling | text | throttle-limit flags (power / temp / current / voltage / utilization) | new |
-| `cpu utilization` | CPU Utilization | % | CPU telemetry | new |
-| `cpu power` | CPU Power | W | CPU telemetry | new |
-| `cpu temperature` | CPU Temperature | °C | CPU telemetry (needs socwatch in 2.6, often unavailable) | new |
-| `cpu clock` | CPU Clock | MHz | CPU telemetry | new |
 | `status` | PresentMon Status | text | host state: Running / Starting / Unavailable: reason | new |
 
 Notes:
@@ -443,7 +439,7 @@ Ignore=explorer.exe,Discord.exe,steamwebhelper.exe
 | No official C# binding; offset bugs in the blob reads | Read only through the `dataOffset` / `dataSize` returned by registration; unit tests |
 | Anti-cheat titles untested (EAC, BattlEye, Vanguard, Ricochet, FACEIT) | Validation matrix; document results in the README |
 | Private ETW session name differs from the shared service's | Test both; make the session name configurable if needed |
-| Telemetry availability varies by vendor and driver (CPU temperature needs socwatch) | Driven by introspection; unavailable metrics stay `-` or are not registered |
+| Telemetry availability varies by vendor and driver | Driven by introspection; unavailable metrics stay `-` or are not registered |
 | InfoPanel not elevated, so ETW session creation fails | Detect it, set `status` to "Requires elevated InfoPanel", fall back to the shared service if present |
 | A larger zip (service plus deps, a few MB) | Acceptable; note it in the README |
 | Per-metric privilege needs are undocumented | Test whether any metric needs more than the service already has |
