@@ -114,6 +114,36 @@ $sourceDir = Get-PresentMonSource
 $vcpkgDir = Get-VcpkgRoot
 $msbuild = Find-MSBuild
 
+function Install-VcpkgDependencies {
+    param(
+        [string]$ManifestRoot,
+        [string]$InstallRoot
+    )
+
+    $manifest = Join-Path $ManifestRoot "vcpkg.json"
+    if (-not (Test-Path $manifest)) {
+        return
+    }
+
+    Write-Host "Installing vcpkg dependencies for $ManifestRoot"
+    Push-Location $ManifestRoot
+    try {
+        & (Join-Path $vcpkgDir "vcpkg.exe") install `
+            --triplet x64-windows-static `
+            --x-install-root="$InstallRoot" `
+            --disable-metrics
+        if ($LASTEXITCODE -ne 0) {
+            throw "vcpkg install failed for $ManifestRoot with exit code $LASTEXITCODE."
+        }
+    }
+    finally {
+        Pop-Location
+    }
+}
+
+Install-VcpkgDependencies $sourceDir (Join-Path $sourceDir "vcpkg_installed")
+Install-VcpkgDependencies (Join-Path $sourceDir "IntelPresentMon\CommonUtilities") (Join-Path $sourceDir "IntelPresentMon\CommonUtilities\vcpkg_installed")
+
 Write-Host "PresentMon source: $sourceDir"
 Write-Host "vcpkg: $vcpkgDir"
 Write-Host "MSBuild: $msbuild"
