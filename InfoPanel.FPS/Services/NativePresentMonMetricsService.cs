@@ -1,4 +1,5 @@
 using System.Reflection;
+using InfoPanel.FPS.Configuration;
 using InfoPanel.FPS.Interfaces;
 using InfoPanel.FPS.Models;
 using InfoPanel.FPS.Native;
@@ -19,6 +20,9 @@ namespace InfoPanel.FPS.Services
 
         private readonly object _gate = new();
         private readonly NativeFrameAggregator _aggregator = new();
+        private readonly FrameCsvLogger _csvLogger = new();
+        private readonly PluginConfigurationService? _configuration;
+        private readonly string _pluginDirectory;
         private readonly string _dllPath;
 
         private PresentMonDataNative? _native;
@@ -71,10 +75,11 @@ namespace InfoPanel.FPS.Services
             }
         }
 
-        public NativePresentMonMetricsService()
+        public NativePresentMonMetricsService(PluginConfigurationService? configuration = null)
         {
-            var pluginDirectory = GetPluginDirectory();
-            _dllPath = Path.Combine(pluginDirectory, "lib", "infopanel-presentmon.dll");
+            _configuration = configuration;
+            _pluginDirectory = GetPluginDirectory();
+            _dllPath = Path.Combine(_pluginDirectory, "lib", "infopanel-presentmon.dll");
         }
 
         public void Initialize()
@@ -157,6 +162,7 @@ namespace InfoPanel.FPS.Services
 
             Console.WriteLine($"NativePresentMonMetricsService: monitoring PID {processId}");
             PluginDebugLog.Write($"Native monitoring: pid={processId}, status={_status}");
+            ConfigureCsvLog();
             await Task.CompletedTask;
         }
 
@@ -203,6 +209,7 @@ namespace InfoPanel.FPS.Services
             }
 
             PluginDebugLog.Write("Native stopped");
+            _csvLogger.Flush();
         }
 
         public PerformanceMetrics? GetCurrentMetrics()
@@ -228,6 +235,15 @@ namespace InfoPanel.FPS.Services
                         break;
 
                     var count = 0u;
+                    long now = Environment.TickCount64;
+                    bool secondBoundary = now - lastPublish >= PublishIntervalMs;
+
+                    if (secondBoundary)
+                    {
+                        native.PollTelemetry(out _telemetry);
+                        ConfigureCsvLog();
+                    }
+
                     var rc = native.Poll(_pollBuffer, (uint)_pollBuffer.Length, out count);
                     if (rc == 0 && count > 0)
                     {
@@ -237,10 +253,12 @@ namespace InfoPanel.FPS.Services
                             _totalFramesReceived += count;
                         }
                         for (int i = 0; i < count; i++)
+                        {
                             _aggregator.Add(_pollBuffer[i]);
+                            _csvLogger.Write(_pollBuffer[i], _telemetry);
+                        }
                     }
 
-                    long now = Environment.TickCount64;
                     if (now - lastPollLog >= 5000)
                     {
                         PluginDebugLog.Write(
@@ -250,9 +268,8 @@ namespace InfoPanel.FPS.Services
                         lastPollLog = now;
                     }
 
-                    if (now - lastPublish >= PublishIntervalMs)
+                    if (secondBoundary)
                     {
-                        native.PollTelemetry(out _telemetry);
                         Publish();
                         lastPublish = now;
                     }
@@ -290,7 +307,9 @@ namespace InfoPanel.FPS.Services
             var metrics = new PerformanceMetrics
             {
                 Fps = (float)snapshot.Fps,
+                ApplicationFps = (float)snapshot.ApplicationFps,
                 FrameTime = (float)snapshot.FrameTimeMs,
+                DisplayedFrameTimeMs = (float)snapshot.DisplayedFrameTimeMs,
                 OnePercentLowFps = (float)snapshot.OnePercentLowFps,
                 ZeroPointOnePercentLowFps = (float)snapshot.ZeroPointOnePercentLowFps,
                 PresentedFps = (float)snapshot.Fps,
@@ -301,17 +320,67 @@ namespace InfoPanel.FPS.Services
                 GpuBusyMs = (float)snapshot.GpuBusyMs,
                 GpuWaitMs = (float)snapshot.GpuWaitMs,
                 GpuTimeMs = (float)snapshot.GpuTimeMs,
+                GpuDurationMs = (float)snapshot.GpuDurationMs,
                 CpuBusyMs = (float)snapshot.CpuBusyMs,
                 CpuWaitMs = (float)snapshot.CpuWaitMs,
+                CpuTimeMs = (float)snapshot.CpuTimeMs,
+                VideoBusyMs = (float)snapshot.VideoBusyMs,
+                VideoDurationMs = (float)snapshot.VideoDurationMs,
                 DisplayLatencyMs = (float)snapshot.DisplayLatencyMs,
                 GpuLatencyMs = (float)snapshot.GpuLatencyMs,
+                PresentToDisplayLatencyMs = (float)snapshot.PresentToDisplayLatencyMs,
+                DisplayedTimeMs = (float)snapshot.DisplayedTimeMs,
+                RenderLatencyMs = (float)snapshot.RenderLatencyMs,
+                RenderStartLatencyMs = (float)snapshot.RenderStartLatencyMs,
+                ReadyToDisplayLatencyMs = (float)snapshot.ReadyToDisplayLatencyMs,
+                PresentApiMs = (float)snapshot.PresentApiMs,
+                PcLatencyMs = (float)snapshot.PcLatencyMs,
+                ClickToPhotonLatencyMs = (float)snapshot.ClickToPhotonLatencyMs,
+                AllInputPhotonLatencyMs = (float)snapshot.AllInputPhotonLatencyMs,
+                InstrumentedInputTimeMs = (float)snapshot.InstrumentedInputTimeMs,
+                InstrumentedLatencyMs = (float)snapshot.InstrumentedLatencyMs,
+                InstrumentedRenderLatencyMs = (float)snapshot.InstrumentedRenderLatencyMs,
+                InstrumentedSleepMs = (float)snapshot.InstrumentedSleepMs,
+                InstrumentedGpuLatencyMs = (float)snapshot.InstrumentedGpuLatencyMs,
+                BetweenSimulationStartMs = (float)snapshot.BetweenSimulationStartMs,
                 AnimationErrorMs = (float)snapshot.AnimationErrorMs,
+                AnimationTimeMs = (float)snapshot.AnimationTimeMs,
+                FlipDelayMs = (float)snapshot.FlipDelayMs,
+                SinceInputMs = (float)snapshot.SinceInputMs,
+                PsoCompileCount = (int)snapshot.PsoCompileCount,
+                PsoCompileTimeMs = (float)snapshot.PsoCompileTimeMs,
+                PsoCompileBusyPercent = (float)snapshot.PsoCompileBusyPercent,
                 DroppedFramesPercent = (float)snapshot.DroppedFramesPercent,
+                PresentFlags = $"0x{snapshot.PresentFlags:X8}",
                 GpuPowerWatts = (float)_telemetry.gpu_power_w,
                 GpuTemperatureCelsius = (float)_telemetry.gpu_temperature_c,
                 GpuClockMhz = (float)_telemetry.gpu_clock_mhz,
                 GpuMemoryUsedMb = (float)_telemetry.gpu_memory_used_mb,
+                GpuMemoryTotalMb = (float)_telemetry.gpu_memory_size_mb,
                 GpuUtilizationPercent = (float)_telemetry.gpu_utilization_percent,
+                GpuCardPowerWatts = (float)_telemetry.gpu_card_power_w,
+                GpuPowerLimitWatts = (float)_telemetry.gpu_power_limit_w,
+                GpuVoltageVolts = (float)_telemetry.gpu_voltage_v,
+                GpuEffectiveClockMhz = (float)_telemetry.gpu_effective_clock_mhz,
+                GpuVrTemperatureCelsius = (float)_telemetry.gpu_vr_temperature_c,
+                GpuFanPercent = (float)_telemetry.gpu_fan_percent,
+                GpuFanRpm = (float)_telemetry.gpu_fan_rpm,
+                GpuRenderComputeUtilizationPercent = (float)_telemetry.gpu_render_compute_utilization_percent,
+                GpuMediaUtilizationPercent = (float)_telemetry.gpu_media_utilization_percent,
+                GpuMemoryPowerWatts = (float)_telemetry.gpu_memory_power_w,
+                GpuMemoryVoltageVolts = (float)_telemetry.gpu_memory_voltage_v,
+                GpuMemoryClockMhz = (float)_telemetry.gpu_memory_clock_mhz,
+                GpuMemoryEffectiveClockMhz = (float)_telemetry.gpu_memory_effective_clock_mhz,
+                GpuMemoryEffectiveBandwidthGbps = (float)_telemetry.gpu_memory_effective_bandwidth_gbps,
+                GpuMemoryTemperatureCelsius = (float)_telemetry.gpu_memory_temperature_c,
+                GpuMemoryUtilizationPercent = (float)_telemetry.gpu_memory_utilization_percent,
+                GpuMemoryMaxBandwidthGbps = (float)(_telemetry.gpu_memory_max_bandwidth_bps / 1e9),
+                GpuMemoryWriteBandwidthGbps = (float)(_telemetry.gpu_memory_write_bandwidth_bps / 1e9),
+                GpuMemoryReadBandwidthGbps = (float)(_telemetry.gpu_memory_read_bandwidth_bps / 1e9),
+                GpuOvervoltagePercent = (float)_telemetry.gpu_overvoltage_percent,
+                GpuTemperaturePercent = (float)_telemetry.gpu_temperature_percent,
+                GpuPowerPercent = (float)_telemetry.gpu_power_percent,
+                GpuLimit = BuildGpuLimit(_telemetry),
                 SyncInterval = snapshot.SyncInterval.ToString(),
                 AllowsTearing = snapshot.AllowsTearing ? "Yes" : "No",
                 PresentMode = TranslatePresentMode(snapshot.PresentMode),
@@ -335,6 +404,35 @@ namespace InfoPanel.FPS.Services
             {
                 Console.WriteLine($"NativePresentMonMetricsService: metrics handler failed: {ex.Message}");
             }
+        }
+
+        private void ConfigureCsvLog()
+        {
+            var configuration = _configuration?.Current;
+            _csvLogger.Configure(
+                configuration?.EnableCsvLog ?? false,
+                configuration?.CsvLogPath,
+                _pluginDirectory);
+        }
+
+        private static string BuildGpuLimit(in IpmTelemetry telemetry)
+        {
+            if (telemetry.gpu_available == 0)
+                return "-";
+
+            var limits = new List<string>(5);
+            if (telemetry.gpu_power_limited != 0) limits.Add("Power");
+            if (telemetry.gpu_temperature_limited != 0) limits.Add("Temperature");
+            if (telemetry.gpu_current_limited != 0) limits.Add("Current");
+            if (telemetry.gpu_voltage_limited != 0) limits.Add("Voltage");
+            if (telemetry.gpu_utilization_limited != 0) limits.Add("Utilization");
+            if (telemetry.gpu_memory_power_limited != 0) limits.Add("Mem Power");
+            if (telemetry.gpu_memory_temperature_limited != 0) limits.Add("Mem Temperature");
+            if (telemetry.gpu_memory_current_limited != 0) limits.Add("Mem Current");
+            if (telemetry.gpu_memory_voltage_limited != 0) limits.Add("Mem Voltage");
+            if (telemetry.gpu_memory_utilization_limited != 0) limits.Add("Mem Utilization");
+
+            return limits.Count == 0 ? "None" : string.Join(", ", limits);
         }
 
         private void ResetSessionStats()
@@ -416,6 +514,7 @@ namespace InfoPanel.FPS.Services
             }
 
             _initialized = false;
+            _csvLogger.Dispose();
         }
     }
 }

@@ -49,6 +49,10 @@ namespace InfoPanel.FPS.Services
         private readonly PluginText _tearingSensor;
         private readonly PluginText _statusSensor;
 
+        private readonly List<IPluginData> _extraEntries = new();
+        private readonly List<(PluginSensor Sensor, Func<PerformanceMetrics, double> Selector)> _metricSensors = new();
+        private readonly List<(PluginText Sensor, Func<PerformanceMetrics, string> Selector)> _extraTextSensors = new();
+
         /// <summary>
         /// Initializes a new instance of the SensorManagementService.
         /// </summary>
@@ -286,7 +290,76 @@ namespace InfoPanel.FPS.Services
                 "Not started"
             );
 
+            AddMetricSensor(SensorConstants.ApplicationFpsSensorId, SensorConstants.ApplicationFpsSensorDisplayName, SensorConstants.FpsUnit, m => m.ApplicationFps);
+            AddMetricSensor(SensorConstants.DisplayedFrameTimeSensorId, SensorConstants.DisplayedFrameTimeSensorDisplayName, SensorConstants.FrameTimeUnit, m => m.DisplayedFrameTimeMs);
+            AddMetricSensor(SensorConstants.CpuTimeSensorId, SensorConstants.CpuTimeSensorDisplayName, SensorConstants.FrameTimeUnit, m => m.CpuTimeMs);
+            AddMetricSensor(SensorConstants.GpuDurationSensorId, SensorConstants.GpuDurationSensorDisplayName, SensorConstants.FrameTimeUnit, m => m.GpuDurationMs);
+            AddMetricSensor(SensorConstants.VideoBusySensorId, SensorConstants.VideoBusySensorDisplayName, SensorConstants.FrameTimeUnit, m => m.VideoBusyMs);
+            AddMetricSensor(SensorConstants.VideoDurationSensorId, SensorConstants.VideoDurationSensorDisplayName, SensorConstants.FrameTimeUnit, m => m.VideoDurationMs);
+            AddMetricSensor(SensorConstants.PresentToDisplayLatencySensorId, SensorConstants.PresentToDisplayLatencySensorDisplayName, SensorConstants.FrameTimeUnit, m => m.PresentToDisplayLatencyMs);
+            AddMetricSensor(SensorConstants.DisplayedTimeSensorId, SensorConstants.DisplayedTimeSensorDisplayName, SensorConstants.FrameTimeUnit, m => m.DisplayedTimeMs);
+            AddMetricSensor(SensorConstants.RenderLatencySensorId, SensorConstants.RenderLatencySensorDisplayName, SensorConstants.FrameTimeUnit, m => m.RenderLatencyMs);
+            AddMetricSensor(SensorConstants.RenderStartLatencySensorId, SensorConstants.RenderStartLatencySensorDisplayName, SensorConstants.FrameTimeUnit, m => m.RenderStartLatencyMs);
+            AddMetricSensor(SensorConstants.ReadyToDisplayLatencySensorId, SensorConstants.ReadyToDisplayLatencySensorDisplayName, SensorConstants.FrameTimeUnit, m => m.ReadyToDisplayLatencyMs);
+            AddMetricSensor(SensorConstants.PresentApiSensorId, SensorConstants.PresentApiSensorDisplayName, SensorConstants.FrameTimeUnit, m => m.PresentApiMs);
+            AddMetricSensor(SensorConstants.PcLatencySensorId, SensorConstants.PcLatencySensorDisplayName, SensorConstants.FrameTimeUnit, m => m.PcLatencyMs);
+            AddMetricSensor(SensorConstants.ClickToPhotonSensorId, SensorConstants.ClickToPhotonSensorDisplayName, SensorConstants.FrameTimeUnit, m => m.ClickToPhotonLatencyMs);
+            AddMetricSensor(SensorConstants.AllInputPhotonSensorId, SensorConstants.AllInputPhotonSensorDisplayName, SensorConstants.FrameTimeUnit, m => m.AllInputPhotonLatencyMs);
+            AddMetricSensor(SensorConstants.InstrumentedInputTimeSensorId, SensorConstants.InstrumentedInputTimeSensorDisplayName, SensorConstants.FrameTimeUnit, m => m.InstrumentedInputTimeMs);
+            AddMetricSensor(SensorConstants.InstrumentedLatencySensorId, SensorConstants.InstrumentedLatencySensorDisplayName, SensorConstants.FrameTimeUnit, m => m.InstrumentedLatencyMs);
+            AddMetricSensor(SensorConstants.InstrumentedRenderLatencySensorId, SensorConstants.InstrumentedRenderLatencySensorDisplayName, SensorConstants.FrameTimeUnit, m => m.InstrumentedRenderLatencyMs);
+            AddMetricSensor(SensorConstants.InstrumentedSleepSensorId, SensorConstants.InstrumentedSleepSensorDisplayName, SensorConstants.FrameTimeUnit, m => m.InstrumentedSleepMs);
+            AddMetricSensor(SensorConstants.InstrumentedGpuLatencySensorId, SensorConstants.InstrumentedGpuLatencySensorDisplayName, SensorConstants.FrameTimeUnit, m => m.InstrumentedGpuLatencyMs);
+            AddMetricSensor(SensorConstants.BetweenSimStartSensorId, SensorConstants.BetweenSimStartSensorDisplayName, SensorConstants.FrameTimeUnit, m => m.BetweenSimulationStartMs);
+            AddMetricSensor(SensorConstants.AnimationTimeSensorId, SensorConstants.AnimationTimeSensorDisplayName, SensorConstants.FrameTimeUnit, m => m.AnimationTimeMs);
+            AddMetricSensor(SensorConstants.FlipDelaySensorId, SensorConstants.FlipDelaySensorDisplayName, SensorConstants.FrameTimeUnit, m => m.FlipDelayMs);
+            AddMetricSensor(SensorConstants.SinceInputSensorId, SensorConstants.SinceInputSensorDisplayName, SensorConstants.FrameTimeUnit, m => m.SinceInputMs);
+            AddMetricSensor(SensorConstants.PsoCompileCountSensorId, SensorConstants.PsoCompileCountSensorDisplayName, SensorConstants.CountUnit, m => m.PsoCompileCount);
+            AddMetricSensor(SensorConstants.PsoCompileTimeSensorId, SensorConstants.PsoCompileTimeSensorDisplayName, SensorConstants.FrameTimeUnit, m => m.PsoCompileTimeMs);
+            AddMetricSensor(SensorConstants.PsoCompileBusySensorId, SensorConstants.PsoCompileBusySensorDisplayName, SensorConstants.PercentUnit, m => m.PsoCompileBusyPercent);
+
+            AddMetricSensor(SensorConstants.GpuCardPowerSensorId, SensorConstants.GpuCardPowerSensorDisplayName, SensorConstants.PowerUnit, m => m.GpuCardPowerWatts);
+            AddMetricSensor(SensorConstants.GpuPowerLimitSensorId, SensorConstants.GpuPowerLimitSensorDisplayName, SensorConstants.PowerUnit, m => m.GpuPowerLimitWatts);
+            AddMetricSensor(SensorConstants.GpuVoltageSensorId, SensorConstants.GpuVoltageSensorDisplayName, SensorConstants.VoltageUnit, m => m.GpuVoltageVolts);
+            AddMetricSensor(SensorConstants.GpuEffectiveClockSensorId, SensorConstants.GpuEffectiveClockSensorDisplayName, SensorConstants.ClockUnit, m => m.GpuEffectiveClockMhz);
+            AddMetricSensor(SensorConstants.GpuVrTemperatureSensorId, SensorConstants.GpuVrTemperatureSensorDisplayName, SensorConstants.TemperatureUnit, m => m.GpuVrTemperatureCelsius);
+            AddMetricSensor(SensorConstants.GpuFanSensorId, SensorConstants.GpuFanSensorDisplayName, SensorConstants.PercentUnit, m => m.GpuFanPercent);
+            AddMetricSensor(SensorConstants.GpuFanRpmSensorId, SensorConstants.GpuFanRpmSensorDisplayName, SensorConstants.RpmUnit, m => m.GpuFanRpm);
+            AddMetricSensor(SensorConstants.GpuRenderUtilizationSensorId, SensorConstants.GpuRenderUtilizationSensorDisplayName, SensorConstants.PercentUnit, m => m.GpuRenderComputeUtilizationPercent);
+            AddMetricSensor(SensorConstants.GpuMediaUtilizationSensorId, SensorConstants.GpuMediaUtilizationSensorDisplayName, SensorConstants.PercentUnit, m => m.GpuMediaUtilizationPercent);
+            AddMetricSensor(SensorConstants.GpuMemoryPowerSensorId, SensorConstants.GpuMemoryPowerSensorDisplayName, SensorConstants.PowerUnit, m => m.GpuMemoryPowerWatts);
+            AddMetricSensor(SensorConstants.GpuMemoryVoltageSensorId, SensorConstants.GpuMemoryVoltageSensorDisplayName, SensorConstants.VoltageUnit, m => m.GpuMemoryVoltageVolts);
+            AddMetricSensor(SensorConstants.GpuMemoryClockSensorId, SensorConstants.GpuMemoryClockSensorDisplayName, SensorConstants.ClockUnit, m => m.GpuMemoryClockMhz);
+            AddMetricSensor(SensorConstants.GpuMemoryEffectiveClockSensorId, SensorConstants.GpuMemoryEffectiveClockSensorDisplayName, SensorConstants.ClockUnit, m => m.GpuMemoryEffectiveClockMhz);
+            AddMetricSensor(SensorConstants.GpuMemoryEffectiveBandwidthSensorId, SensorConstants.GpuMemoryEffectiveBandwidthSensorDisplayName, SensorConstants.BandwidthUnit, m => m.GpuMemoryEffectiveBandwidthGbps);
+            AddMetricSensor(SensorConstants.GpuMemoryTemperatureSensorId, SensorConstants.GpuMemoryTemperatureSensorDisplayName, SensorConstants.TemperatureUnit, m => m.GpuMemoryTemperatureCelsius);
+            AddMetricSensor(SensorConstants.GpuMemoryUtilizationSensorId, SensorConstants.GpuMemoryUtilizationSensorDisplayName, SensorConstants.PercentUnit, m => m.GpuMemoryUtilizationPercent);
+            AddMetricSensor(SensorConstants.GpuMemoryTotalSensorId, SensorConstants.GpuMemoryTotalSensorDisplayName, SensorConstants.MemoryUnit, m => m.GpuMemoryTotalMb);
+            AddMetricSensor(SensorConstants.GpuMemoryMaxBandwidthSensorId, SensorConstants.GpuMemoryMaxBandwidthSensorDisplayName, SensorConstants.BandwidthUnit, m => m.GpuMemoryMaxBandwidthGbps);
+            AddMetricSensor(SensorConstants.GpuMemoryWriteBandwidthSensorId, SensorConstants.GpuMemoryWriteBandwidthSensorDisplayName, SensorConstants.BandwidthUnit, m => m.GpuMemoryWriteBandwidthGbps);
+            AddMetricSensor(SensorConstants.GpuMemoryReadBandwidthSensorId, SensorConstants.GpuMemoryReadBandwidthSensorDisplayName, SensorConstants.BandwidthUnit, m => m.GpuMemoryReadBandwidthGbps);
+            AddMetricSensor(SensorConstants.GpuOvervoltageSensorId, SensorConstants.GpuOvervoltageSensorDisplayName, SensorConstants.PercentUnit, m => m.GpuOvervoltagePercent);
+            AddMetricSensor(SensorConstants.GpuTemperaturePercentSensorId, SensorConstants.GpuTemperaturePercentSensorDisplayName, SensorConstants.PercentUnit, m => m.GpuTemperaturePercent);
+            AddMetricSensor(SensorConstants.GpuPowerPercentSensorId, SensorConstants.GpuPowerPercentSensorDisplayName, SensorConstants.PercentUnit, m => m.GpuPowerPercent);
+
+            AddTextSensor(SensorConstants.PresentFlagsSensorId, SensorConstants.PresentFlagsSensorDisplayName, m => m.PresentFlags);
+            AddTextSensor(SensorConstants.GpuLimitSensorId, SensorConstants.GpuLimitSensorDisplayName, m => m.GpuLimit);
+
             Console.WriteLine("Sensor management service initialized with all sensors");
+        }
+
+        private void AddMetricSensor(string id, string displayName, string unit, Func<PerformanceMetrics, double> selector)
+        {
+            var sensor = new PluginSensor(id, displayName, 0, unit);
+            _extraEntries.Add(sensor);
+            _metricSensors.Add((sensor, selector));
+        }
+
+        private void AddTextSensor(string id, string displayName, Func<PerformanceMetrics, string> selector)
+        {
+            var sensor = new PluginText(id, displayName, "-");
+            _extraEntries.Add(sensor);
+            _extraTextSensors.Add((sensor, selector));
         }
 
         /// <summary>
@@ -332,6 +405,9 @@ namespace InfoPanel.FPS.Services
             container.Entries.Add(_syncIntervalSensor);
             container.Entries.Add(_tearingSensor);
             container.Entries.Add(_statusSensor);
+
+            foreach (var entry in _extraEntries)
+                container.Entries.Add(entry);
 
             containers.Add(container);
 
@@ -426,6 +502,11 @@ namespace InfoPanel.FPS.Services
                 _tearingSensor.Value = "-";
                 _statusSensor.Value = "Not started";
 
+                foreach (var (sensor, _) in _metricSensors)
+                    sensor.Value = 0;
+                foreach (var (sensor, _) in _extraTextSensors)
+                    sensor.Value = "-";
+
                 Console.WriteLine("All sensors reset to default values");
             }
             catch (Exception ex)
@@ -486,6 +567,11 @@ namespace InfoPanel.FPS.Services
                     _gpuClockSensor.Value = metrics.GpuClockMhz;
                     _gpuMemoryUsedSensor.Value = metrics.GpuMemoryUsedMb;
 
+                    foreach (var (sensor, selector) in _metricSensors)
+                        sensor.Value = (float)selector(metrics);
+                    foreach (var (sensor, selector) in _extraTextSensors)
+                        sensor.Value = selector(metrics);
+
                     Console.WriteLine($"Performance sensors updated - FPS: {metrics.Fps:F1}, " +
                                     $"Frame Time: {metrics.FrameTime:F2}ms, " +
                                     $"1% Low: {metrics.OnePercentLowFps:F1}");
@@ -515,6 +601,11 @@ namespace InfoPanel.FPS.Services
                     _gpuTemperatureSensor.Value = 0;
                     _gpuClockSensor.Value = 0;
                     _gpuMemoryUsedSensor.Value = 0;
+
+                    foreach (var (sensor, _) in _metricSensors)
+                        sensor.Value = 0;
+                    foreach (var (sensor, _) in _extraTextSensors)
+                        sensor.Value = "-";
                 }
             }
             catch (Exception ex)

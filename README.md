@@ -18,9 +18,13 @@ Both paths create the ETW session once at plugin startup. Providers are enabled 
 
 ## Features
 
-* **Frame metrics:** displayed FPS, frame time, 1% low, 0.1% low, average/min/max FPS.
-* **CPU/GPU timings:** CPU busy/wait, GPU busy/wait/time, GPU latency, display latency.
-* **Frame classification:** present mode, display mode, graphics API, sync interval, tearing, dropped frames, animation error.
+* **Frame metrics:** displayed FPS, application FPS, frame time, displayed frame time, 1% low, 0.1% low, average/min/max FPS.
+* **CPU/GPU timings:** CPU busy/wait/time, GPU busy/wait/time/duration, video busy/duration, GPU latency, display latency.
+* **Latency metrics:** Present API time, present-to-display, displayed time, render latency, render-start latency, ready-to-display, PC latency, click-to-photon, all-input-to-photon and the instrumented PresentMon timings when the app provides them.
+* **Stutter diagnostics:** PSO compile count/time/busy percent from PresentMon's D3D12 shader-compile tracking.
+* **Frame classification:** present mode, display mode, graphics API, sync interval, present flags, tearing, dropped frames, animation error/time, flip delay.
+* **GPU telemetry:** power, card power, power limit, voltage, temperature, VR temperature, clock, effective clock, utilization, 3D/compute and media utilization, fan RPM/percent, memory used/total/utilization/temperature/clock/bandwidth, power/temperature/overvoltage percentages and throttle-limit flags.
+* **CSV logging:** optional per-frame CSV with every PresentMon frame metric plus the current GPU telemetry snapshot.
 * **Frame generation:** reports PresentMon 2.6.0's frame-type metric (Intel XeFG, AMD AFMF) when the Intel-PresentMon instrumentation provider supplies it. Without that provider the frame type is reported as `Not available`; the plugin does not guess from configs or module names. Newer frame types such as AMD FSR FG or NVIDIA DLSS require a newer PresentMon source.
 * **Displayed vs presented FPS:** PresentMon's displayed-rate metric is exposed separately from presented FPS. The plugin does not derive or invent a frame-generation count from the difference.
 * **Per-swap-chain tracking:** a process can have multiple swap chains (browsers, overlays). The plugin keeps a buffer per chain and reports the primary one, avoiding inflated FPS and sub-millisecond outliers.
@@ -66,6 +70,8 @@ The plugin works with InfoPanel's stock plugin loader. The main assembly does no
 | `KeepCapturingInBackground` | `true` | Keep showing data after the game is alt-tabbed but still running. Set to `false` to stop as soon as it loses focus. |
 | `KeepTrackedAppWhileRunning` | `true` | Keep the tracked game when another fullscreen app comes to the foreground, as long as the game process is alive. Set to `false` to switch to the new foreground app. |
 | `EnableFrameTypeProvider` | `true` | Enable the Intel-PresentMon frame-type provider. Set to `false` for anti-cheat games that block the provider; the frame-type sensor then reports `Not available`. |
+| `EnableCsvLog` | `false` | Write one CSV row per PresentMon frame. The row contains every frame metric plus the latest GPU telemetry snapshot. |
+| `CsvLogPath` | `InfoPanel.FPS-frames.csv` | CSV file name. Relative paths are resolved from the plugin folder; absolute paths are used as-is. The file is appended and a header is written when it is new or empty. |
 | `DebugLog` | `true` | Write capture diagnostics to `InfoPanel.FPS-debug.log` next to the plugin DLL. |
 | `NoCaptureText` | `Nothing to capture` | Text shown by the `windowtitle` sensor when no game is being captured. Leave empty for a blank title. |
 
@@ -81,27 +87,39 @@ The `FPS` container exposes:
 | `current frame time` | ms | Average frame time over the last second |
 | `avg-fps`, `min-fps`, `max-fps` | FPS | Session samples |
 | `presented fps` | FPS | PresentMon presented FPS (`msBetweenPresents`) |
-| `displayed fps` | FPS | PresentMon displayed FPS (`msBetweenDisplayChange`) |
-| `gpu busy`, `gpu wait`, `gpu time` | ms | PresentData |
-| `cpu busy`, `cpu wait` | ms | PresentData |
-| `display latency`, `gpu latency` | ms | PresentData |
-| `animation error` | ms | PresentData |
+| `displayed fps`, `app fps` | FPS | PresentMon displayed and application FPS |
+| `gpu busy`, `gpu wait`, `gpu time`, `gpu duration` | ms | PresentData |
+| `cpu busy`, `cpu wait`, `cpu time` | ms | PresentData |
+| `display latency`, `gpu latency`, `render latency`, `render start latency`, `ready to display` | ms | PresentData |
+| `present to display`, `displayed time`, `displayed frame time`, `present api` | ms | PresentData |
+| `pc latency`, `click to photon`, `all input photon`, `instrumented input` | ms | PresentData (NVIDIA PCL / input / instrumentation when available) |
+| `instrumented latency`, `instrumented render latency`, `instrumented sleep`, `instrumented gpu latency` | ms | PresentData app timing when available |
+| `between simulation start`, `animation error`, `animation time`, `flip delay`, `since input` | ms | PresentData |
+| `pso compile count`, `pso compile time`, `pso compile busy` | count / ms / % | PresentData D3D12 shader-compile tracking |
 | `dropped frames` | % | PresentData |
-| `gpu utilization` | % | PresentMon ControlLib telemetry |
-| `gpu power` | W | PresentMon ControlLib telemetry |
-| `gpu temperature` | °C | PresentMon ControlLib telemetry |
-| `gpu clock` | MHz | PresentMon ControlLib telemetry |
-| `gpu memory used` | MB | PresentMon ControlLib telemetry |
+| `gpu utilization`, `gpu render utilization`, `gpu media utilization` | % | PresentMon ControlLib telemetry |
+| `gpu power`, `gpu card power`, `gpu power limit`, `gpu power percent` | W / % | PresentMon ControlLib telemetry |
+| `gpu voltage`, `gpu effective clock`, `gpu clock` | V / MHz | PresentMon ControlLib telemetry |
+| `gpu temperature`, `gpu vr temperature`, `gpu temperature percent` | °C / % | PresentMon ControlLib telemetry |
+| `gpu fan`, `gpu fan rpm` | % / RPM | PresentMon ControlLib telemetry |
+| `gpu memory used`, `gpu memory total` | MB | PresentMon ControlLib telemetry |
+| `gpu memory utilization`, `gpu memory temperature` | % / °C | PresentMon ControlLib telemetry |
+| `gpu memory power`, `gpu memory voltage` | W / V | PresentMon ControlLib telemetry |
+| `gpu memory clock`, `gpu memory effective clock` | MHz | PresentMon ControlLib telemetry |
+| `gpu memory effective bandwidth`, `gpu memory max bandwidth` | Gbps | PresentMon ControlLib telemetry |
+| `gpu memory write bandwidth`, `gpu memory read bandwidth` | Gbps | PresentMon ControlLib telemetry |
+| `gpu overvoltage` | % | PresentMon ControlLib telemetry |
+| `gpu limit` | text | PresentMon ControlLib throttle-limit flags |
 | `present mode`, `display-mode` | text | PresentData |
 | `frame generation` | text | PresentData frame type (Intel-PresentMon provider) |
 | `graphics-api` | text | PresentData runtime (DXGI / D3D9) |
-| `sync interval`, `tearing` | text | PresentData |
+| `sync interval`, `tearing`, `present flags` | text | PresentData |
 | `windowtitle` | text | Fullscreen window detection |
 | `resolution`, `refreshrate` | text / Hz | Primary display |
 | `gpu-name` | text | WMI / PresentData |
 | `status` | text | Capture state |
 
-GPU power/temperature/clock/memory and utilization are populated by the native provider when the vendor API exposes them.
+GPU power/temperature/clock/memory, fan, voltage and limit metrics are populated by the native provider when the vendor API exposes them. Unsupported values stay at zero, and optional PresentMon fields (PC latency, input-to-photon, instrumented timings, video busy, PSO compiles) stay empty until the title and provider supply them. The optional CSV mirrors every field the native bridge receives.
 
 ## Build
 

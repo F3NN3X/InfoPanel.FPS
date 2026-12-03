@@ -11,13 +11,16 @@
 
 - **Frame metrics**
   - Per-swap-chain tracking so multi-swap-chain processes (browsers, overlays) do not inflate FPS or produce sub-millisecond outliers.
-  - FPS over the last second, frame time, 1% low, 0.1% low, average/min/max FPS.
-  - CPU busy/wait, GPU busy/wait/time, GPU latency, display latency, dropped frames and animation error.
-  - Present mode, display mode, graphics API, sync interval, tearing and frame type.
+  - FPS over the last second, application FPS, displayed FPS, frame time, displayed frame time, 1% low, 0.1% low, average/min/max FPS.
+  - CPU busy/wait/time, GPU busy/wait/time/duration, video busy/duration, GPU latency, display latency, dropped frames and animation error/time.
+  - Latency fields: present API, present-to-display, displayed time, render latency, render-start latency, ready-to-display, PC latency, click-to-photon, all-input-to-photon, instrumented timings, between-simulation-start and flip delay.
+  - PSO compile count/time/busy percent from PresentMon's D3D12 shader-compile tracking.
+  - Present mode, display mode, graphics API, sync interval, present flags, tearing and frame type.
   - Frame generation labels from the Intel-PresentMon provider (Intel XeFG, AMD AFMF in PresentMon 2.6.0). When the provider is absent, the frame-type sensor reports `Not available`; no config or module guessing is used.
-  - PresentMon displayed FPS is exposed separately from presented FPS.
-  - GPU power/temperature/clock/memory and CPU utilization/clock via PresentMon's `ControlLib` providers (NVAPI/NVML/ADL/IGCL/WMI), running in the same native DLL.
-  - Existing sensor ids preserved; added `0.1% low`, `avg-fps`, `min-fps`, `max-fps`, `sync interval`, `status` and the CPU/GPU timing sensors.
+  - PresentMon displayed FPS is exposed separately from presented FPS; application FPS uses PresentMon's CPU frame-time metric.
+  - GPU telemetry from PresentMon's `ControlLib` providers (NVAPI/NVML/ADL/IGCL/WMI): power, card power, power limit, voltage, temperature, VR temperature, clock, effective clock, utilization, 3D/compute and media utilization, fan RPM/percent, memory used/total/utilization/temperature/clock/bandwidth, power/temperature/overvoltage percentages and throttle-limit flags, all in the same native DLL.
+  - Existing sensor ids preserved; new sensors were appended for every added metric.
+  - Optional per-frame CSV (`EnableCsvLog`, `CsvLogPath`) with every frame metric and the latest GPU telemetry snapshot.
 
 - **Build**
   - Added `scripts/build-native.ps1`, which downloads the pinned PresentMon 2.6.0 source, bootstraps a pinned vcpkg baseline and builds the native provider with the VS 2022 C++ toolchain.
@@ -25,9 +28,9 @@
   - The plugin still targets `net8.0-windows` because `InfoPanel.Plugins.dll` targets .NET 8.
   - Uses `Microsoft.Diagnostics.Tracing.TraceEvent` 4.0.2.
 
-- **Known gap**
-  - CPU power/temperature depend on platform support (UCI/vendor paths) and may stay at `0`.
-  - Frame generation requires the Intel-PresentMon instrumentation provider or `MMIOFlipMultiPlaneOverlay3`; without it the frame type falls back to "Not set".
+- **Known gaps**
+  - Optional metrics depend on provider support: PC latency needs NVIDIA PCL, input-to-photon needs input tracking, video busy needs GPU video tracking, PSO compiles need D3D12 shader-compile tracking, and instrumented timings need app instrumentation. Values stay empty when unavailable.
+  - Frame generation requires the Intel-PresentMon instrumentation provider; without it the frame type falls back to "Not available".
 
 ## v1.1.2 (October 13, 2025)
 

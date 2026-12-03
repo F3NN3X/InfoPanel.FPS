@@ -49,6 +49,9 @@ namespace
     struct PendingMetric
     {
         uint32_t processId = 0;
+        uint32_t threadId = 0;
+        uint32_t appFrameId = 0;
+        uint32_t pclFrameId = 0;
         metrics::FrameMetrics metrics;
     };
 
@@ -115,6 +118,42 @@ namespace
         out.is_displayed = m.screenTimeQpc != 0 ? 1 : 0;
         out.is_dropped = m.isDroppedFrame ? 1 : 0;
 
+        out.time_in_seconds = m.timeInSeconds;
+        out.present_start_ms = m.presentStartMs;
+        out.cpu_start_ms = m.cpuStartMs;
+        out.cpu_start_qpc = m.cpuStartQpc;
+
+        out.ms_until_render_start = m.msUntilRenderStart;
+        out.ms_until_render_complete = m.msUntilRenderComplete;
+        out.ms_ready_time_to_display_latency = m.msReadyTimeToDisplayLatency;
+        out.ms_gpu_duration = m.msGpuDuration;
+        out.ms_video_duration = m.msVideoDuration;
+        out.ms_video_busy = m.msVideoBusy;
+
+        out.ms_since_input = m.msSinceInput;
+        out.ms_all_input_photon_latency = m.msAllInputPhotonLatency;
+        out.ms_instrumented_input_time = m.msInstrumentedInputTime;
+
+        out.ms_instrumented_latency = m.msInstrumentedLatency;
+        out.ms_instrumented_render_latency = m.msInstrumentedRenderLatency;
+        out.ms_instrumented_sleep = m.msInstrumentedSleep;
+        out.ms_instrumented_gpu_latency = m.msInstrumentedGpuLatency;
+        out.ms_between_sim_starts = m.msBetweenSimStarts;
+
+        out.ms_animation_time = m.msAnimationTime;
+        out.ms_flip_delay = m.msFlipDelay;
+
+        out.pso_compile_count = m.psoCompileCount;
+        out.ms_pso_compile_time = m.msPsoCompileTime;
+        out.pso_compile_busy_percent = m.psoCompileBusyPercent;
+
+        out.present_id = m.presentId;
+        out.vidpn_source_id = m.displayId.first;
+        out.vidpn_layer_index = m.displayId.second;
+        out.thread_id = pending.threadId;
+        out.app_frame_id = pending.appFrameId;
+        out.pcl_frame_id = pending.pclFrameId;
+
         return out;
     }
 
@@ -168,12 +207,43 @@ namespace
             {
                 for (int metric : {
                     static_cast<int>(PM_METRIC_GPU_POWER),
+                    static_cast<int>(PM_METRIC_GPU_CARD_POWER),
+                    static_cast<int>(PM_METRIC_GPU_SUSTAINED_POWER_LIMIT),
+                    static_cast<int>(PM_METRIC_GPU_VOLTAGE),
                     static_cast<int>(PM_METRIC_GPU_TEMPERATURE),
+                    static_cast<int>(PM_METRIC_GPU_VOLTAGE_REGULATOR_TEMPERATURE),
                     static_cast<int>(PM_METRIC_GPU_FREQUENCY),
-                    static_cast<int>(PM_METRIC_GPU_MEM_USED),
-                    static_cast<int>(PM_METRIC_GPU_MEM_SIZE),
-                    static_cast<int>(PM_METRIC_GPU_UTILIZATION),
+                    static_cast<int>(PM_METRIC_GPU_EFFECTIVE_FREQUENCY),
                     static_cast<int>(PM_METRIC_GPU_FAN_SPEED),
+                    static_cast<int>(PM_METRIC_GPU_FAN_SPEED_PERCENT),
+                    static_cast<int>(PM_METRIC_GPU_UTILIZATION),
+                    static_cast<int>(PM_METRIC_GPU_RENDER_COMPUTE_UTILIZATION),
+                    static_cast<int>(PM_METRIC_GPU_MEDIA_UTILIZATION),
+                    static_cast<int>(PM_METRIC_GPU_POWER_PERCENT),
+                    static_cast<int>(PM_METRIC_GPU_TEMPERATURE_PERCENT),
+                    static_cast<int>(PM_METRIC_GPU_OVERVOLTAGE_PERCENT),
+                    static_cast<int>(PM_METRIC_GPU_MEM_SIZE),
+                    static_cast<int>(PM_METRIC_GPU_MEM_USED),
+                    static_cast<int>(PM_METRIC_GPU_MEM_UTILIZATION),
+                    static_cast<int>(PM_METRIC_GPU_MEM_POWER),
+                    static_cast<int>(PM_METRIC_GPU_MEM_VOLTAGE),
+                    static_cast<int>(PM_METRIC_GPU_MEM_FREQUENCY),
+                    static_cast<int>(PM_METRIC_GPU_MEM_EFFECTIVE_FREQUENCY),
+                    static_cast<int>(PM_METRIC_GPU_MEM_EFFECTIVE_BANDWIDTH),
+                    static_cast<int>(PM_METRIC_GPU_MEM_TEMPERATURE),
+                    static_cast<int>(PM_METRIC_GPU_MEM_MAX_BANDWIDTH),
+                    static_cast<int>(PM_METRIC_GPU_MEM_WRITE_BANDWIDTH),
+                    static_cast<int>(PM_METRIC_GPU_MEM_READ_BANDWIDTH),
+                    static_cast<int>(PM_METRIC_GPU_POWER_LIMITED),
+                    static_cast<int>(PM_METRIC_GPU_TEMPERATURE_LIMITED),
+                    static_cast<int>(PM_METRIC_GPU_CURRENT_LIMITED),
+                    static_cast<int>(PM_METRIC_GPU_VOLTAGE_LIMITED),
+                    static_cast<int>(PM_METRIC_GPU_UTILIZATION_LIMITED),
+                    static_cast<int>(PM_METRIC_GPU_MEM_POWER_LIMITED),
+                    static_cast<int>(PM_METRIC_GPU_MEM_TEMPERATURE_LIMITED),
+                    static_cast<int>(PM_METRIC_GPU_MEM_CURRENT_LIMITED),
+                    static_cast<int>(PM_METRIC_GPU_MEM_VOLTAGE_LIMITED),
+                    static_cast<int>(PM_METRIC_GPU_MEM_UTILIZATION_LIMITED),
                 })
                 {
                     if (capability.Check(static_cast<PM_METRIC>(metric)) == 0)
@@ -224,10 +294,21 @@ namespace
         bool gpuAvailable = false;
 
         gpuAvailable |= PollMetric(g_telemetry.routes, PM_METRIC_GPU_POWER, qpc, t.gpu_power_w);
+        gpuAvailable |= PollMetric(g_telemetry.routes, PM_METRIC_GPU_CARD_POWER, qpc, t.gpu_card_power_w);
+        gpuAvailable |= PollMetric(g_telemetry.routes, PM_METRIC_GPU_SUSTAINED_POWER_LIMIT, qpc, t.gpu_power_limit_w);
+        gpuAvailable |= PollMetric(g_telemetry.routes, PM_METRIC_GPU_VOLTAGE, qpc, t.gpu_voltage_v);
         gpuAvailable |= PollMetric(g_telemetry.routes, PM_METRIC_GPU_TEMPERATURE, qpc, t.gpu_temperature_c);
+        gpuAvailable |= PollMetric(g_telemetry.routes, PM_METRIC_GPU_VOLTAGE_REGULATOR_TEMPERATURE, qpc, t.gpu_vr_temperature_c);
         gpuAvailable |= PollMetric(g_telemetry.routes, PM_METRIC_GPU_FREQUENCY, qpc, t.gpu_clock_mhz);
-        gpuAvailable |= PollMetric(g_telemetry.routes, PM_METRIC_GPU_UTILIZATION, qpc, t.gpu_utilization_percent);
+        gpuAvailable |= PollMetric(g_telemetry.routes, PM_METRIC_GPU_EFFECTIVE_FREQUENCY, qpc, t.gpu_effective_clock_mhz);
         gpuAvailable |= PollMetric(g_telemetry.routes, PM_METRIC_GPU_FAN_SPEED, qpc, t.gpu_fan_rpm);
+        gpuAvailable |= PollMetric(g_telemetry.routes, PM_METRIC_GPU_FAN_SPEED_PERCENT, qpc, t.gpu_fan_percent);
+        gpuAvailable |= PollMetric(g_telemetry.routes, PM_METRIC_GPU_UTILIZATION, qpc, t.gpu_utilization_percent);
+        gpuAvailable |= PollMetric(g_telemetry.routes, PM_METRIC_GPU_RENDER_COMPUTE_UTILIZATION, qpc, t.gpu_render_compute_utilization_percent);
+        gpuAvailable |= PollMetric(g_telemetry.routes, PM_METRIC_GPU_MEDIA_UTILIZATION, qpc, t.gpu_media_utilization_percent);
+        gpuAvailable |= PollMetric(g_telemetry.routes, PM_METRIC_GPU_POWER_PERCENT, qpc, t.gpu_power_percent);
+        gpuAvailable |= PollMetric(g_telemetry.routes, PM_METRIC_GPU_TEMPERATURE_PERCENT, qpc, t.gpu_temperature_percent);
+        gpuAvailable |= PollMetric(g_telemetry.routes, PM_METRIC_GPU_OVERVOLTAGE_PERCENT, qpc, t.gpu_overvoltage_percent);
 
         double memoryUsedBytes = 0.0;
         double memorySizeBytes = 0.0;
@@ -239,6 +320,69 @@ namespace
         if (PollMetric(g_telemetry.routes, PM_METRIC_GPU_MEM_SIZE, qpc, memorySizeBytes))
         {
             t.gpu_memory_size_mb = memorySizeBytes / (1024.0 * 1024.0);
+            gpuAvailable = true;
+        }
+
+        gpuAvailable |= PollMetric(g_telemetry.routes, PM_METRIC_GPU_MEM_UTILIZATION, qpc, t.gpu_memory_utilization_percent);
+        gpuAvailable |= PollMetric(g_telemetry.routes, PM_METRIC_GPU_MEM_POWER, qpc, t.gpu_memory_power_w);
+        gpuAvailable |= PollMetric(g_telemetry.routes, PM_METRIC_GPU_MEM_VOLTAGE, qpc, t.gpu_memory_voltage_v);
+        gpuAvailable |= PollMetric(g_telemetry.routes, PM_METRIC_GPU_MEM_FREQUENCY, qpc, t.gpu_memory_clock_mhz);
+        gpuAvailable |= PollMetric(g_telemetry.routes, PM_METRIC_GPU_MEM_EFFECTIVE_FREQUENCY, qpc, t.gpu_memory_effective_clock_mhz);
+        gpuAvailable |= PollMetric(g_telemetry.routes, PM_METRIC_GPU_MEM_EFFECTIVE_BANDWIDTH, qpc, t.gpu_memory_effective_bandwidth_gbps);
+        gpuAvailable |= PollMetric(g_telemetry.routes, PM_METRIC_GPU_MEM_TEMPERATURE, qpc, t.gpu_memory_temperature_c);
+        gpuAvailable |= PollMetric(g_telemetry.routes, PM_METRIC_GPU_MEM_MAX_BANDWIDTH, qpc, t.gpu_memory_max_bandwidth_bps);
+        gpuAvailable |= PollMetric(g_telemetry.routes, PM_METRIC_GPU_MEM_WRITE_BANDWIDTH, qpc, t.gpu_memory_write_bandwidth_bps);
+        gpuAvailable |= PollMetric(g_telemetry.routes, PM_METRIC_GPU_MEM_READ_BANDWIDTH, qpc, t.gpu_memory_read_bandwidth_bps);
+
+        double flag = 0.0;
+        if (PollMetric(g_telemetry.routes, PM_METRIC_GPU_POWER_LIMITED, qpc, flag))
+        {
+            t.gpu_power_limited = flag != 0.0 ? 1 : 0;
+            gpuAvailable = true;
+        }
+        if (PollMetric(g_telemetry.routes, PM_METRIC_GPU_TEMPERATURE_LIMITED, qpc, flag))
+        {
+            t.gpu_temperature_limited = flag != 0.0 ? 1 : 0;
+            gpuAvailable = true;
+        }
+        if (PollMetric(g_telemetry.routes, PM_METRIC_GPU_CURRENT_LIMITED, qpc, flag))
+        {
+            t.gpu_current_limited = flag != 0.0 ? 1 : 0;
+            gpuAvailable = true;
+        }
+        if (PollMetric(g_telemetry.routes, PM_METRIC_GPU_VOLTAGE_LIMITED, qpc, flag))
+        {
+            t.gpu_voltage_limited = flag != 0.0 ? 1 : 0;
+            gpuAvailable = true;
+        }
+        if (PollMetric(g_telemetry.routes, PM_METRIC_GPU_UTILIZATION_LIMITED, qpc, flag))
+        {
+            t.gpu_utilization_limited = flag != 0.0 ? 1 : 0;
+            gpuAvailable = true;
+        }
+        if (PollMetric(g_telemetry.routes, PM_METRIC_GPU_MEM_POWER_LIMITED, qpc, flag))
+        {
+            t.gpu_memory_power_limited = flag != 0.0 ? 1 : 0;
+            gpuAvailable = true;
+        }
+        if (PollMetric(g_telemetry.routes, PM_METRIC_GPU_MEM_TEMPERATURE_LIMITED, qpc, flag))
+        {
+            t.gpu_memory_temperature_limited = flag != 0.0 ? 1 : 0;
+            gpuAvailable = true;
+        }
+        if (PollMetric(g_telemetry.routes, PM_METRIC_GPU_MEM_CURRENT_LIMITED, qpc, flag))
+        {
+            t.gpu_memory_current_limited = flag != 0.0 ? 1 : 0;
+            gpuAvailable = true;
+        }
+        if (PollMetric(g_telemetry.routes, PM_METRIC_GPU_MEM_VOLTAGE_LIMITED, qpc, flag))
+        {
+            t.gpu_memory_voltage_limited = flag != 0.0 ? 1 : 0;
+            gpuAvailable = true;
+        }
+        if (PollMetric(g_telemetry.routes, PM_METRIC_GPU_MEM_UTILIZATION_LIMITED, qpc, flag))
+        {
+            t.gpu_memory_utilization_limited = flag != 0.0 ? 1 : 0;
             gpuAvailable = true;
         }
 
@@ -301,13 +445,14 @@ extern "C"
             g_consumer->mFilteredProcessIds = false;
             g_consumer->mTrackDisplay = true;
             g_consumer->mTrackGPU = true;
-            g_consumer->mTrackGPUVideo = false;
-            g_consumer->mTrackInput = false;
+            g_consumer->mTrackGPUVideo = true;
+            g_consumer->mTrackInput = true;
             // Match PresentMon's normal provider set. The frame-type provider can be
             // disabled from the plugin configuration when a title blocks it.
             g_consumer->mTrackFrameType = true;
             g_consumer->mTrackAppTiming = true;
             g_consumer->mTrackPcLatency = true;
+            g_consumer->mTrackD3D12ShaderCompilation = true;
             g_consumer->SetProviderToggleMode(true);
 
             g_traceSession = std::make_unique<PMTraceSession>();
@@ -379,6 +524,9 @@ extern "C"
             g_consumer->mTrackFrameType = g_trackFrameType.load();
             g_consumer->mTrackAppTiming = true;
             g_consumer->mTrackPcLatency = true;
+            g_consumer->mTrackGPUVideo = true;
+            g_consumer->mTrackInput = true;
+            g_consumer->mTrackD3D12ShaderCompilation = true;
             g_consumer->ResetPresentTrackingData(true);
             g_consumer->SetEventProcessingEnabled(true);
         }
@@ -398,12 +546,30 @@ extern "C"
             }
 
             status = g_traceSession->StartProviders();
-            if (status != ERROR_SUCCESS)
+        }
+
+        if (status != ERROR_SUCCESS)
+        {
+            // Input, video-engine and D3D12 shader-compile tracking are optional too.
+            // Keep the core present/display/GPU providers when a title or anti-cheat
+            // blocks one of these extended providers.
+            g_traceSession->StopProviders();
+
+            if (g_consumer)
             {
-                SetError("failed to enable PresentMon providers: " + std::to_string(status));
-                g_targetPid.store(0);
-                return static_cast<int>(status);
+                g_consumer->mTrackInput = false;
+                g_consumer->mTrackGPUVideo = false;
+                g_consumer->mTrackD3D12ShaderCompilation = false;
             }
+
+            status = g_traceSession->StartProviders();
+        }
+
+        if (status != ERROR_SUCCESS)
+        {
+            SetError("failed to enable PresentMon providers: " + std::to_string(status));
+            g_targetPid.store(0);
+            return static_cast<int>(status);
         }
 
         return 0;
@@ -481,7 +647,7 @@ extern "C"
                     metrics::MetricsVersion::V2);
 
                 for (auto& entry : computed)
-                    g_pendingFrames.push_back({ presentEvent->ProcessId, entry.metrics });
+                    g_pendingFrames.push_back({ presentEvent->ProcessId, presentEvent->ThreadId, presentEvent->AppFrameId, presentEvent->PclFrameId, entry.metrics });
             }
         }
 
@@ -535,6 +701,16 @@ extern "C"
         std::lock_guard<std::mutex> lock(g_telemetryMutex);
         *out = g_telemetry.snapshot;
         return 0;
+    }
+
+    uint32_t ipm_frame_metrics_size(void)
+    {
+        return static_cast<uint32_t>(sizeof(ipm_frame_metrics));
+    }
+
+    uint32_t ipm_telemetry_size(void)
+    {
+        return static_cast<uint32_t>(sizeof(ipm_telemetry));
     }
 }
 

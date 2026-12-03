@@ -10,7 +10,7 @@ namespace InfoPanel.FPS.Services
     /// </summary>
     public sealed class HybridPerformanceMonitoringService : IPerformanceMonitoringService
     {
-        private readonly NativePresentMonMetricsService _native = new();
+        private readonly NativePresentMonMetricsService _native;
         private readonly EtwFpsMonitoringService _managed = new();
         private readonly PluginConfigurationService _configuration;
         private IPerformanceMonitoringService? _active;
@@ -20,6 +20,7 @@ namespace InfoPanel.FPS.Services
         public HybridPerformanceMonitoringService(PluginConfigurationService configuration)
         {
             _configuration = configuration;
+            _native = new(configuration);
             _native.MetricsUpdated += Forward;
             _managed.MetricsUpdated += Forward;
         }

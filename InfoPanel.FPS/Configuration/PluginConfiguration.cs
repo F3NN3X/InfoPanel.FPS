@@ -27,6 +27,8 @@ namespace InfoPanel.FPS.Configuration
         public bool KeepCapturingInBackground { get; }
         public bool KeepTrackedAppWhileRunning { get; }
         public bool EnableFrameTypeProvider { get; }
+        public bool EnableCsvLog { get; }
+        public string CsvLogPath { get; }
         public bool DebugLog { get; }
         public string NoCaptureText { get; }
 
@@ -36,6 +38,8 @@ namespace InfoPanel.FPS.Configuration
             bool keepCapturingInBackground,
             bool keepTrackedAppWhileRunning,
             bool enableFrameTypeProvider,
+            bool enableCsvLog,
+            string csvLogPath,
             bool debugLog,
             string noCaptureText)
         {
@@ -44,6 +48,8 @@ namespace InfoPanel.FPS.Configuration
             KeepCapturingInBackground = keepCapturingInBackground;
             KeepTrackedAppWhileRunning = keepTrackedAppWhileRunning;
             EnableFrameTypeProvider = enableFrameTypeProvider;
+            EnableCsvLog = enableCsvLog;
+            CsvLogPath = csvLogPath;
             DebugLog = debugLog;
             NoCaptureText = noCaptureText;
         }
@@ -92,6 +98,9 @@ namespace InfoPanel.FPS.Configuration
             bool keepCapturingInBackground = ParseBool(Get("KeepCapturingInBackground"), true);
             bool keepTrackedAppWhileRunning = ParseBool(Get("KeepTrackedAppWhileRunning"), true);
             bool enableFrameTypeProvider = ParseBool(Get("EnableFrameTypeProvider"), true);
+            bool enableCsvLog = ParseBool(Get("EnableCsvLog"), false);
+
+            string csvLogPath = Get("CsvLogPath")?.Trim() ?? string.Empty;
             bool debugLog = ParseBool(Get("DebugLog"), true);
 
             string? noCaptureText = Get("NoCaptureText");
@@ -106,6 +115,8 @@ namespace InfoPanel.FPS.Configuration
                 keepCapturingInBackground,
                 keepTrackedAppWhileRunning,
                 enableFrameTypeProvider,
+                enableCsvLog,
+                csvLogPath,
                 debugLog,
                 noCaptureText);
         }
@@ -119,6 +130,8 @@ namespace InfoPanel.FPS.Configuration
                 keepCapturingInBackground: true,
                 keepTrackedAppWhileRunning: true,
                 enableFrameTypeProvider: true,
+                enableCsvLog: false,
+                csvLogPath: string.Empty,
                 debugLog: true,
                 DefaultNoCaptureText);
         }

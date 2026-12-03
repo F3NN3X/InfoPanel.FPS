@@ -44,6 +44,42 @@ namespace InfoPanel.FPS.Native
 
         public int is_displayed;
         public int is_dropped;
+
+        public ulong time_in_seconds;
+        public double present_start_ms;
+        public double cpu_start_ms;
+        public ulong cpu_start_qpc;
+
+        public double ms_until_render_start;
+        public double ms_until_render_complete;
+        public double ms_ready_time_to_display_latency;
+        public double ms_gpu_duration;
+        public double ms_video_duration;
+        public double ms_video_busy;
+
+        public double ms_since_input;
+        public double ms_all_input_photon_latency;
+        public double ms_instrumented_input_time;
+
+        public double ms_instrumented_latency;
+        public double ms_instrumented_render_latency;
+        public double ms_instrumented_sleep;
+        public double ms_instrumented_gpu_latency;
+        public double ms_between_sim_starts;
+
+        public double ms_animation_time;
+        public double ms_flip_delay;
+
+        public ulong pso_compile_count;
+        public double ms_pso_compile_time;
+        public double pso_compile_busy_percent;
+
+        public ulong present_id;
+        public ulong vidpn_source_id;
+        public uint vidpn_layer_index;
+        public uint thread_id;
+        public uint app_frame_id;
+        public uint pcl_frame_id;
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -57,6 +93,41 @@ namespace InfoPanel.FPS.Native
         public double gpu_utilization_percent;
         public double gpu_fan_rpm;
         public int gpu_available;
+
+        public double gpu_card_power_w;
+        public double gpu_power_limit_w;
+        public double gpu_voltage_v;
+        public double gpu_effective_clock_mhz;
+        public double gpu_vr_temperature_c;
+        public double gpu_fan_percent;
+        public double gpu_render_compute_utilization_percent;
+        public double gpu_media_utilization_percent;
+
+        public double gpu_memory_power_w;
+        public double gpu_memory_voltage_v;
+        public double gpu_memory_clock_mhz;
+        public double gpu_memory_effective_clock_mhz;
+        public double gpu_memory_effective_bandwidth_gbps;
+        public double gpu_memory_temperature_c;
+        public double gpu_memory_utilization_percent;
+        public double gpu_memory_max_bandwidth_bps;
+        public double gpu_memory_write_bandwidth_bps;
+        public double gpu_memory_read_bandwidth_bps;
+
+        public double gpu_overvoltage_percent;
+        public double gpu_temperature_percent;
+        public double gpu_power_percent;
+
+        public int gpu_power_limited;
+        public int gpu_temperature_limited;
+        public int gpu_current_limited;
+        public int gpu_voltage_limited;
+        public int gpu_utilization_limited;
+        public int gpu_memory_power_limited;
+        public int gpu_memory_temperature_limited;
+        public int gpu_memory_current_limited;
+        public int gpu_memory_voltage_limited;
+        public int gpu_memory_utilization_limited;
     }
 
     /// <summary>
@@ -89,6 +160,9 @@ namespace InfoPanel.FPS.Native
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
         private delegate int IpmPollTelemetry(out IpmTelemetry telemetry);
 
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        private delegate uint IpmStructSize();
+
         private IntPtr _module;
         private readonly IpmSetFrameTypeEnabled _setFrameTypeEnabled;
         private readonly IpmInitialize _initialize;
@@ -98,6 +172,8 @@ namespace InfoPanel.FPS.Native
         private readonly IpmShutdown _shutdown;
         private readonly IpmLastError _lastError;
         private readonly IpmPollTelemetry _pollTelemetry;
+        private readonly IpmStructSize _frameMetricsSize;
+        private readonly IpmStructSize _telemetrySize;
 
         public PresentMonDataNative(string dllPath)
         {
@@ -113,6 +189,20 @@ namespace InfoPanel.FPS.Native
             _shutdown = Bind<IpmShutdown>("ipm_shutdown");
             _lastError = Bind<IpmLastError>("ipm_last_error");
             _pollTelemetry = Bind<IpmPollTelemetry>("ipm_poll_telemetry");
+            _frameMetricsSize = Bind<IpmStructSize>("ipm_frame_metrics_size");
+            _telemetrySize = Bind<IpmStructSize>("ipm_telemetry_size");
+
+            VerifyStructSize("ipm_frame_metrics", _frameMetricsSize(), (uint)Marshal.SizeOf<IpmFrameMetrics>());
+            VerifyStructSize("ipm_telemetry", _telemetrySize(), (uint)Marshal.SizeOf<IpmTelemetry>());
+        }
+
+        private static void VerifyStructSize(string name, uint actual, uint expected)
+        {
+            if (actual != expected)
+            {
+                throw new InvalidOperationException(
+                    $"infopanel-presentmon.dll ABI mismatch for {name}: native={actual} bytes, managed={expected} bytes.");
+            }
         }
 
         private T Bind<T>(string exportName) where T : Delegate
@@ -142,11 +232,10 @@ namespace InfoPanel.FPS.Native
 
         public void Dispose()
         {
-            if (_module != IntPtr.Zero)
-            {
-                NativeLibrary.Free(_module);
-                _module = IntPtr.Zero;
-            }
+            // The native provider is shut down explicitly before dispose. Do not call
+            // NativeLibrary.Free here: PresentMon keeps process-wide ETW/provider state and
+            // unloading the module during host shutdown can fail-fast the process. Windows
+            // releases the module when the host exits.
         }
     }
 }

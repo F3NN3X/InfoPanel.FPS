@@ -56,6 +56,46 @@ extern "C" {
 
         int32_t is_displayed;
         int32_t is_dropped;
+
+        /*
+         * Extended PresentMon metrics. These mirror every useful field in
+         * pmon::util::metrics::FrameMetrics for the enabled provider set.
+         */
+        uint64_t time_in_seconds;
+        double present_start_ms;
+        double cpu_start_ms;
+        uint64_t cpu_start_qpc;
+
+        double ms_until_render_start;
+        double ms_until_render_complete;
+        double ms_ready_time_to_display_latency;
+        double ms_gpu_duration;
+        double ms_video_duration;
+        double ms_video_busy;
+
+        double ms_since_input;
+        double ms_all_input_photon_latency;
+        double ms_instrumented_input_time;
+
+        double ms_instrumented_latency;
+        double ms_instrumented_render_latency;
+        double ms_instrumented_sleep;
+        double ms_instrumented_gpu_latency;
+        double ms_between_sim_starts;
+
+        double ms_animation_time;
+        double ms_flip_delay;
+
+        uint64_t pso_compile_count;
+        double ms_pso_compile_time;
+        double pso_compile_busy_percent;
+
+        uint64_t present_id;
+        uint64_t vidpn_source_id;
+        uint32_t vidpn_layer_index;
+        uint32_t thread_id;
+        uint32_t app_frame_id;
+        uint32_t pcl_frame_id;
     } ipm_frame_metrics;
 
     /* Enables or disables the Intel-PresentMon frame-type provider before tracking. */
@@ -96,10 +136,50 @@ extern "C" {
         double gpu_utilization_percent;
         double gpu_fan_rpm;
         int32_t gpu_available;
+
+        /* Extended telemetry, gated by each vendor provider's capabilities. */
+        double gpu_card_power_w;
+        double gpu_power_limit_w;
+        double gpu_voltage_v;
+        double gpu_effective_clock_mhz;
+        double gpu_vr_temperature_c;
+        double gpu_fan_percent;
+        double gpu_render_compute_utilization_percent;
+        double gpu_media_utilization_percent;
+
+        double gpu_memory_power_w;
+        double gpu_memory_voltage_v;
+        double gpu_memory_clock_mhz;
+        double gpu_memory_effective_clock_mhz;
+        double gpu_memory_effective_bandwidth_gbps;
+        double gpu_memory_temperature_c;
+        double gpu_memory_utilization_percent;
+        double gpu_memory_max_bandwidth_bps;
+        double gpu_memory_write_bandwidth_bps;
+        double gpu_memory_read_bandwidth_bps;
+
+        double gpu_overvoltage_percent;
+        double gpu_temperature_percent;
+        double gpu_power_percent;
+
+        int32_t gpu_power_limited;
+        int32_t gpu_temperature_limited;
+        int32_t gpu_current_limited;
+        int32_t gpu_voltage_limited;
+        int32_t gpu_utilization_limited;
+        int32_t gpu_memory_power_limited;
+        int32_t gpu_memory_temperature_limited;
+        int32_t gpu_memory_current_limited;
+        int32_t gpu_memory_voltage_limited;
+        int32_t gpu_memory_utilization_limited;
     } ipm_telemetry;
 
     /* Copies the latest telemetry snapshot. Non-blocking. */
     IPM_API int ipm_poll_telemetry(ipm_telemetry* out);
+
+    /* ABI check helpers: return sizeof the corresponding public struct. */
+    IPM_API uint32_t ipm_frame_metrics_size(void);
+    IPM_API uint32_t ipm_telemetry_size(void);
 
 #ifdef __cplusplus
 }

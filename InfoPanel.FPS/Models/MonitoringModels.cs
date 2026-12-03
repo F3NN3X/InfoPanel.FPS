@@ -166,6 +166,267 @@ namespace InfoPanel.FPS.Models
         public int FrameTimeCount { get; set; }
 
         /// <summary>
+        /// Frames rendered and displayed by the application per second, excluding
+        /// PresentMon-classified generated frames.
+        /// </summary>
+        public float ApplicationFps { get; set; }
+
+        /// <summary>
+        /// Average time a displayed frame stayed on screen, in milliseconds.
+        /// </summary>
+        public float DisplayedFrameTimeMs { get; set; }
+
+        /// <summary>
+        /// CPU frame time (busy plus wait), in milliseconds.
+        /// </summary>
+        public float CpuTimeMs { get; set; }
+
+        /// <summary>
+        /// Total GPU work duration for the frame, in milliseconds.
+        /// </summary>
+        public float GpuDurationMs { get; set; }
+
+        /// <summary>
+        /// GPU video engine duration, in milliseconds.
+        /// </summary>
+        public float VideoDurationMs { get; set; }
+
+        /// <summary>
+        /// GPU video engine busy time, in milliseconds.
+        /// </summary>
+        public float VideoBusyMs { get; set; }
+
+        /// <summary>
+        /// Time from Present() until the frame was displayed, in milliseconds.
+        /// </summary>
+        public float PresentToDisplayLatencyMs { get; set; }
+
+        /// <summary>
+        /// Time the frame was displayed, in milliseconds.
+        /// </summary>
+        public float DisplayedTimeMs { get; set; }
+
+        /// <summary>
+        /// Time from Present() until GPU work completed, in milliseconds.
+        /// </summary>
+        public float RenderLatencyMs { get; set; }
+
+        /// <summary>
+        /// Time from Present() until GPU work started, in milliseconds.
+        /// </summary>
+        public float RenderStartLatencyMs { get; set; }
+
+        /// <summary>
+        /// GPU-ready to display latency, in milliseconds.
+        /// </summary>
+        public float ReadyToDisplayLatencyMs { get; set; }
+
+        /// <summary>
+        /// Time spent inside the Present() call, in milliseconds.
+        /// </summary>
+        public float PresentApiMs { get; set; }
+
+        /// <summary>
+        /// NVIDIA PC latency (input to display), in milliseconds.
+        /// </summary>
+        public float PcLatencyMs { get; set; }
+
+        /// <summary>
+        /// Mouse click to photon latency, in milliseconds.
+        /// </summary>
+        public float ClickToPhotonLatencyMs { get; set; }
+
+        /// <summary>
+        /// Any input to photon latency, in milliseconds.
+        /// </summary>
+        public float AllInputPhotonLatencyMs { get; set; }
+
+        /// <summary>
+        /// Instrumented input timestamp latency, in milliseconds.
+        /// </summary>
+        public float InstrumentedInputTimeMs { get; set; }
+
+        /// <summary>
+        /// Instrumented latency from frame start to display, in milliseconds.
+        /// </summary>
+        public float InstrumentedLatencyMs { get; set; }
+
+        /// <summary>
+        /// Instrumented render latency, in milliseconds.
+        /// </summary>
+        public float InstrumentedRenderLatencyMs { get; set; }
+
+        /// <summary>
+        /// Instrumented sleep time, in milliseconds.
+        /// </summary>
+        public float InstrumentedSleepMs { get; set; }
+
+        /// <summary>
+        /// Instrumented GPU latency, in milliseconds.
+        /// </summary>
+        public float InstrumentedGpuLatencyMs { get; set; }
+
+        /// <summary>
+        /// Time between simulation starts, in milliseconds.
+        /// </summary>
+        public float BetweenSimulationStartMs { get; set; }
+
+        /// <summary>
+        /// Time the CPU started animation work, in milliseconds.
+        /// </summary>
+        public float AnimationTimeMs { get; set; }
+
+        /// <summary>
+        /// NVIDIA PCL flip delay, in milliseconds.
+        /// </summary>
+        public float FlipDelayMs { get; set; }
+
+        /// <summary>
+        /// Time since the last tracked input, in milliseconds.
+        /// </summary>
+        public float SinceInputMs { get; set; }
+
+        /// <summary>
+        /// D3D12 pipeline state object compile starts attributed to the frame.
+        /// </summary>
+        public int PsoCompileCount { get; set; }
+
+        /// <summary>
+        /// Total PSO compile time attributed to the frame, in milliseconds.
+        /// </summary>
+        public float PsoCompileTimeMs { get; set; }
+
+        /// <summary>
+        /// Share of the frame during which a PSO compile was active.
+        /// </summary>
+        public float PsoCompileBusyPercent { get; set; }
+
+        /// <summary>
+        /// Raw PresentMon present flags.
+        /// </summary>
+        public string PresentFlags { get; set; } = "-";
+
+        /// <summary>
+        /// Active GPU throttle limits reported by PresentMon telemetry.
+        /// </summary>
+        public string GpuLimit { get; set; } = "-";
+
+        /// <summary>
+        /// GPU board (card) power in watts.
+        /// </summary>
+        public float GpuCardPowerWatts { get; set; }
+
+        /// <summary>
+        /// GPU sustained power limit in watts.
+        /// </summary>
+        public float GpuPowerLimitWatts { get; set; }
+
+        /// <summary>
+        /// GPU core voltage in volts.
+        /// </summary>
+        public float GpuVoltageVolts { get; set; }
+
+        /// <summary>
+        /// GPU effective clock in MHz.
+        /// </summary>
+        public float GpuEffectiveClockMhz { get; set; }
+
+        /// <summary>
+        /// GPU voltage regulator temperature in degrees Celsius.
+        /// </summary>
+        public float GpuVrTemperatureCelsius { get; set; }
+
+        /// <summary>
+        /// GPU fan speed as a percentage of maximum.
+        /// </summary>
+        public float GpuFanPercent { get; set; }
+
+        /// <summary>
+        /// GPU fan speed in RPM.
+        /// </summary>
+        public float GpuFanRpm { get; set; }
+
+        /// <summary>
+        /// 3D/compute engine utilization as a percentage.
+        /// </summary>
+        public float GpuRenderComputeUtilizationPercent { get; set; }
+
+        /// <summary>
+        /// Media engine utilization as a percentage.
+        /// </summary>
+        public float GpuMediaUtilizationPercent { get; set; }
+
+        /// <summary>
+        /// GPU memory power in watts.
+        /// </summary>
+        public float GpuMemoryPowerWatts { get; set; }
+
+        /// <summary>
+        /// GPU memory voltage in volts.
+        /// </summary>
+        public float GpuMemoryVoltageVolts { get; set; }
+
+        /// <summary>
+        /// GPU memory clock in MHz.
+        /// </summary>
+        public float GpuMemoryClockMhz { get; set; }
+
+        /// <summary>
+        /// GPU memory effective clock in MHz.
+        /// </summary>
+        public float GpuMemoryEffectiveClockMhz { get; set; }
+
+        /// <summary>
+        /// GPU memory effective bandwidth in Gbps.
+        /// </summary>
+        public float GpuMemoryEffectiveBandwidthGbps { get; set; }
+
+        /// <summary>
+        /// GPU memory temperature in degrees Celsius.
+        /// </summary>
+        public float GpuMemoryTemperatureCelsius { get; set; }
+
+        /// <summary>
+        /// GPU memory utilization as a percentage.
+        /// </summary>
+        public float GpuMemoryUtilizationPercent { get; set; }
+
+        /// <summary>
+        /// GPU memory total capacity in MB.
+        /// </summary>
+        public float GpuMemoryTotalMb { get; set; }
+
+        /// <summary>
+        /// Maximum GPU memory bandwidth in Gbps.
+        /// </summary>
+        public float GpuMemoryMaxBandwidthGbps { get; set; }
+
+        /// <summary>
+        /// GPU memory write bandwidth in Gbps.
+        /// </summary>
+        public float GpuMemoryWriteBandwidthGbps { get; set; }
+
+        /// <summary>
+        /// GPU memory read bandwidth in Gbps.
+        /// </summary>
+        public float GpuMemoryReadBandwidthGbps { get; set; }
+
+        /// <summary>
+        /// GPU overvoltage increment as a percentage of maximum.
+        /// </summary>
+        public float GpuOvervoltagePercent { get; set; }
+
+        /// <summary>
+        /// GPU temperature as a percentage of the thermal margin.
+        /// </summary>
+        public float GpuTemperaturePercent { get; set; }
+
+        /// <summary>
+        /// GPU power draw as a percentage of the default maximum.
+        /// </summary>
+        public float GpuPowerPercent { get; set; }
+
+        /// <summary>
         /// Indicates whether the metrics are valid and should be displayed.
         /// </summary>
         public bool IsValid => Fps > 0 && FrameTime > 0;
