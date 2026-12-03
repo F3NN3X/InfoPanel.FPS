@@ -39,6 +39,9 @@
 
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
   <Import Project="$(PresentMonSourceDir)\vcpkg.props" Condition="Exists('$(PresentMonSourceDir)\vcpkg.props')" />
+  <PropertyGroup>
+    <VcpkgManifestRoot>$(PresentMonSourceDir)</VcpkgManifestRoot>
+  </PropertyGroup>
 
   <ImportGroup Label="ExtensionSettings" />
   <ImportGroup Label="Shared" />
