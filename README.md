@@ -52,7 +52,7 @@ The native DLL links the static C runtime (`/MT`), so end users do not need a Vi
 
 The plugin folder keeps its root minimal: `InfoPanel.FPS.dll`, `PluginInfo.ini` and `InfoPanel.FPS.dll.ini`. All managed dependencies, the native `infopanel-presentmon.dll` and the PresentMon license live in `lib\`.
 
-InfoPanel's plugin loader must probe `lib\` for managed and native dependencies. The source build in this workspace includes that change in `InfoPanel.Plugins.Loader/PluginLoadContext.cs`. Without loader support, place the dependency DLLs next to `InfoPanel.FPS.dll` instead.
+The plugin works with InfoPanel's stock plugin loader. The main assembly does not expose third-party types in its metadata, so the host can enumerate its types normally; a module initializer then resolves the managed and native dependencies from `lib\` at runtime.
 
 ## Configuration
 

@@ -17,8 +17,34 @@ namespace InfoPanel.FPS.Services
     /// </summary>
     public class WindowDetectionService : IWindowDetectionService
     {
+        private const uint EVENT_SYSTEM_FOREGROUND = 0x0003;
+        private const uint WINEVENT_OUTOFCONTEXT = 0x0000;
+
+        [UnmanagedFunctionPointer(CallingConvention.Winapi)]
+        private delegate void WinEventDelegate(
+            IntPtr hWinEventHook,
+            uint eventType,
+            IntPtr hwnd,
+            int idObject,
+            int idChild,
+            uint idEventThread,
+            uint dwmsEventTime);
+
+        [DllImport("user32.dll", SetLastError = true)]
+        private static extern IntPtr SetWinEventHook(
+            uint eventMin,
+            uint eventMax,
+            IntPtr hmodWinEventProc,
+            WinEventDelegate lpfnWinEventProc,
+            uint idProcess,
+            uint idThread,
+            uint dwFlags);
+
+        [DllImport("user32.dll", SetLastError = true)]
+        private static extern bool UnhookWinEvent(IntPtr hWinEventHook);
+
         private IntPtr _eventHook;
-        private readonly User32.WinEventProc _winEventProcDelegate;
+        private readonly WinEventDelegate _winEventProcDelegate;
         private readonly PluginConfigurationService _configuration;
         private DateTime _lastEventTime = DateTime.MinValue;
         private volatile bool _isMonitoring;
@@ -34,7 +60,7 @@ namespace InfoPanel.FPS.Services
         public WindowDetectionService(PluginConfigurationService configuration)
         {
             _configuration = configuration;
-            _winEventProcDelegate = new User32.WinEventProc(WinEventProc);
+            _winEventProcDelegate = new WinEventDelegate(WinEventProc);
         }
 
         /// <summary>
@@ -154,7 +180,7 @@ namespace InfoPanel.FPS.Services
             }
 
             // Get window title
-            string windowTitle = GetWindowTitle(hWnd);
+            string windowTitle = GetWindowTitle((IntPtr)hWnd);
 
             var windowInfo = new WindowInformation
             {
@@ -175,15 +201,13 @@ namespace InfoPanel.FPS.Services
         private void SetupEventHook()
         {
             _eventHook = SetWinEventHook(
-                    User32.EventConstants.EVENT_SYSTEM_FOREGROUND,
-                    User32.EventConstants.EVENT_SYSTEM_FOREGROUND,
-                    IntPtr.Zero,
-                    _winEventProcDelegate,
-                    0,
-                    0,
-                    User32.WINEVENT.WINEVENT_OUTOFCONTEXT
-                )
-                .DangerousGetHandle();
+                EVENT_SYSTEM_FOREGROUND,
+                EVENT_SYSTEM_FOREGROUND,
+                IntPtr.Zero,
+                _winEventProcDelegate,
+                0,
+                0,
+                WINEVENT_OUTOFCONTEXT);
 
             if (_eventHook == IntPtr.Zero)
             {
@@ -199,9 +223,9 @@ namespace InfoPanel.FPS.Services
         /// Handles foreground window change events with debouncing.
         /// </summary>
         private void WinEventProc(
-            HWINEVENTHOOK hWinEventHook,
+            IntPtr hWinEventHook,
             uint eventType,
-            HWND hwnd,
+            IntPtr hwnd,
             int idObject,
             int idChild,
             uint idEventThread,
@@ -218,7 +242,7 @@ namespace InfoPanel.FPS.Services
         /// <summary>
         /// Handles window change events asynchronously.
         /// </summary>
-        private async Task HandleWindowChangeAsync(HWND hwnd)
+        private async Task HandleWindowChangeAsync(IntPtr hwnd)
         {
             try
             {
@@ -241,11 +265,11 @@ namespace InfoPanel.FPS.Services
         /// <summary>
         /// Analyzes a window to determine if it's fullscreen and gathers information.
         /// </summary>
-        private WindowInformation AnalyzeWindow(HWND hWnd)
+        private WindowInformation AnalyzeWindow(IntPtr hWnd)
         {
             var windowInfo = new WindowInformation
             {
-                WindowHandle = (IntPtr)hWnd
+                WindowHandle = hWnd
             };
 
             if (hWnd == IntPtr.Zero)
@@ -253,8 +277,10 @@ namespace InfoPanel.FPS.Services
 
             try
             {
+                var handle = (HWND)hWnd;
+
                 // Get process ID
-                GetWindowThreadProcessId(hWnd, out uint pid);
+                GetWindowThreadProcessId(handle, out uint pid);
                 windowInfo.ProcessId = pid;
 
                 // Get window title
@@ -286,16 +312,16 @@ namespace InfoPanel.FPS.Services
         /// <summary>
         /// Gets the title of the specified window.
         /// </summary>
-        private static string GetWindowTitle(HWND hWnd)
+        private static string GetWindowTitle(IntPtr hWnd)
         {
             try
             {
-                int length = GetWindowTextLength(hWnd);
+                int length = GetWindowTextLength((HWND)hWnd);
                 if (length <= 0)
                     return "Untitled";
 
                 StringBuilder title = new StringBuilder(length + 1);
-                GetWindowText(hWnd, title, title.Capacity);
+                GetWindowText((HWND)hWnd, title, title.Capacity);
                 return title.ToString();
             }
             catch
@@ -307,15 +333,16 @@ namespace InfoPanel.FPS.Services
         /// <summary>
         /// Determines if a window is currently fullscreen.
         /// </summary>
-        private static bool IsWindowFullscreen(HWND hWnd)
+        private static bool IsWindowFullscreen(IntPtr hWnd)
         {
             try
             {
-                if (!GetWindowRect(hWnd, out RECT windowRect))
+                var handle = (HWND)hWnd;
+                if (!GetWindowRect(handle, out RECT windowRect))
                     return false;
 
                 // Get the monitor hosting the window
-                HMONITOR hMonitor = MonitorFromWindow(hWnd, MonitorFlags.MONITOR_DEFAULTTONEAREST);
+                HMONITOR hMonitor = MonitorFromWindow(handle, MonitorFlags.MONITOR_DEFAULTTONEAREST);
                 if (hMonitor == IntPtr.Zero)
                     return false;
 

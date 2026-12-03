@@ -15,7 +15,8 @@ namespace InfoPanel.FPS.Etw
         private readonly object _gate = new();
         private readonly FrameTimeCalculator _calculator = new();
 
-        private TraceEventSession? _session;
+        // Stored as object so TraceEvent is not required while the host enumerates plugin types.
+        private object? _session;
         private Task? _processingTask;
         private uint _targetPid;
         private IntPtr _targetWindow;
@@ -87,10 +88,10 @@ namespace InfoPanel.FPS.Etw
 
                 try
                 {
-                    _session = new TraceEventSession(EtwProviders.SessionName);
-                    _session.Source.Dynamic.All += OnEvent;
+                    var session = new TraceEventSession(EtwProviders.SessionName);
+                    _session = session;
+                    session.Source.Dynamic.All += OnEvent;
 
-                    var session = _session;
                     _processingTask = Task.Factory.StartNew(
                         () => session.Source.Process(),
                         TaskCreationOptions.LongRunning);
@@ -99,7 +100,7 @@ namespace InfoPanel.FPS.Etw
                 }
                 catch (Exception ex)
                 {
-                    _session?.Dispose();
+                    (_session as TraceEventSession)?.Dispose();
                     _session = null;
                     _status = $"ETW unavailable: {ex.Message}";
                     Console.WriteLine($"EtwSessionHost: {_status}");
@@ -152,8 +153,11 @@ namespace InfoPanel.FPS.Etw
             }
         }
 
-        private void OnEvent(TraceEvent data)
+        private void OnEvent(object dataObject)
         {
+            if (dataObject is not TraceEvent data)
+                return;
+
             uint targetPid;
             IntPtr targetWindow;
             long acceptEventsAfter;
@@ -227,17 +231,17 @@ namespace InfoPanel.FPS.Etw
 
         private void EnsureProvidersEnabled_NoLock()
         {
-            if (_providersEnabled || _session == null)
+            if (_providersEnabled || _session is not TraceEventSession session)
                 return;
 
             try
             {
-                _session.EnableProvider(
+                session.EnableProvider(
                     EtwProviders.DxgKrnl,
                     TraceEventLevel.Informational,
                     0x1);
 
-                _session.EnableProvider(
+                session.EnableProvider(
                     EtwProviders.D3D9,
                     TraceEventLevel.Informational,
                     0x1);
@@ -253,13 +257,13 @@ namespace InfoPanel.FPS.Etw
 
         private void DisableProviders_NoLock()
         {
-            if (!_providersEnabled || _session == null)
+            if (!_providersEnabled || _session is not TraceEventSession session)
                 return;
 
-            try { _session.DisableProvider(EtwProviders.DxgKrnl); }
+            try { session.DisableProvider(EtwProviders.DxgKrnl); }
             catch (Exception ex) { Console.WriteLine($"EtwSessionHost: disable DxgKrnl: {ex.Message}"); }
 
-            try { _session.DisableProvider(EtwProviders.D3D9); }
+            try { session.DisableProvider(EtwProviders.D3D9); }
             catch (Exception ex) { Console.WriteLine($"EtwSessionHost: disable D3D9: {ex.Message}"); }
 
             _providersEnabled = false;
@@ -281,8 +285,11 @@ namespace InfoPanel.FPS.Etw
             }
         }
 
-        private static long GetPayloadLong(TraceEvent data, string name)
+        private static long GetPayloadLong(object dataObject, string name)
         {
+            if (dataObject is not TraceEvent data)
+                return 0;
+
             try
             {
                 var value = data.PayloadByName(name);
@@ -318,7 +325,7 @@ namespace InfoPanel.FPS.Etw
                 _disposed = true;
                 _targetPid = 0;
                 DisableProviders_NoLock();
-                session = _session;
+                session = _session as TraceEventSession;
                 processingTask = _processingTask;
                 _session = null;
                 _processingTask = null;
