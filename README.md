@@ -50,7 +50,9 @@ The native DLL links the static C runtime (`/MT`), so end users do not need a Vi
 2. Import the ZIP into InfoPanel via **Import Plugin Archive**.
 3. The plugin starts its ETW session and begins monitoring fullscreen applications.
 
-The plugin folder keeps its root minimal: `InfoPanel.FPS.dll`, `PluginInfo.ini` and `InfoPanel.FPS.dll.ini`. All managed dependencies, the native `infopanel-presentmon.dll` and the PresentMon license live in `lib\`. A module initializer registers an assembly resolver for that folder, so no files need to be copied into InfoPanel's own directory.
+The plugin folder keeps its root minimal: `InfoPanel.FPS.dll`, `PluginInfo.ini` and `InfoPanel.FPS.dll.ini`. All managed dependencies, the native `infopanel-presentmon.dll` and the PresentMon license live in `lib\`.
+
+InfoPanel's plugin loader must probe `lib\` for managed and native dependencies. The source build in this workspace includes that change in `InfoPanel.Plugins.Loader/PluginLoadContext.cs`. Without loader support, place the dependency DLLs next to `InfoPanel.FPS.dll` instead.
 
 ## Configuration
 

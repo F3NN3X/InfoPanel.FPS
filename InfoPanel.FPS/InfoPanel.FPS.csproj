@@ -8,7 +8,7 @@
     <Platforms>x64</Platforms>
     <!-- Ensure all referenced assemblies are copied to the output directory -->
     <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
-    <!-- Disable generation of deps.json -->
+    <!-- The host loader probes lib\; no deps.json is needed. -->
     <GenerateDependencyFile>false</GenerateDependencyFile>
     <!-- Disable generation of PDB files in Release builds -->
     <DebugType Condition="'$(Configuration)' == 'Release'">none</DebugType>
@@ -58,7 +58,7 @@
       <DirectoriesToDelete Include="$(OutputPath)x86" />
       <FilesToDelete Include="$(OutputPath)*.pdb" Condition="'$(Configuration)' == 'Release'" />
       <FilesToDelete Include="$(OutputPath)*.xml" />
-      <FilesToDelete Include="$(OutputPath)*.json" />
+      <FilesToDelete Include="$(OutputPath)InfoPanel.FPS.deps.json" />
       <FilesToDelete Include="$(LibDir)System.CodeDom.dll" />
     </ItemGroup>
 
