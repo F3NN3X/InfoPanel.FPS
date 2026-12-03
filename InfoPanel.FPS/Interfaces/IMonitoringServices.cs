@@ -69,10 +69,11 @@ namespace InfoPanel.FPS.Interfaces
         void StopMonitoring();
 
         /// <summary>
-        /// Gets information about the current fullscreen window.
+        /// Gets information about the current target window (fullscreen, or any foreground
+        /// window when OnlyFullscreen is disabled).
         /// </summary>
-        /// <returns>Window information or null if no fullscreen window is detected.</returns>
-        WindowInformation? GetCurrentFullscreenWindow();
+        /// <returns>Window information or null if no eligible window is detected.</returns>
+        WindowInformation? GetCurrentTargetWindow();
     }
 
     /// <summary>

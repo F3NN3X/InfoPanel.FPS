@@ -50,7 +50,18 @@ The native DLL links the static C runtime (`/MT`), so end users do not need a Vi
 2. Import the ZIP into InfoPanel via **Import Plugin Archive**.
 3. The plugin starts its ETW session and begins monitoring fullscreen applications.
 
-The plugin folder keeps its root minimal: `InfoPanel.FPS.dll` and `PluginInfo.ini`. All managed dependencies, the native `infopanel-presentmon.dll` and the PresentMon license live in `lib\`. A module initializer registers an assembly resolver for that folder, so no files need to be copied into InfoPanel's own directory.
+The plugin folder keeps its root minimal: `InfoPanel.FPS.dll`, `PluginInfo.ini` and `InfoPanel.FPS.dll.ini`. All managed dependencies, the native `infopanel-presentmon.dll` and the PresentMon license live in `lib\`. A module initializer registers an assembly resolver for that folder, so no files need to be copied into InfoPanel's own directory.
+
+## Configuration
+
+`InfoPanel.FPS.dll.ini` sits next to the plugin DLL and is reloaded automatically when the file is saved.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `ExcludedProcesses` | `chrome,msedge,firefox,brave,opera,vivaldi,discord` | Comma- or semicolon-separated process names (with or without `.exe`). `*` and `?` wildcards are supported. Set it empty to capture every process. |
+| `OnlyFullscreen` | `true` | Only capture fullscreen windows. Set to `false` to also capture regular foreground windows. |
+| `KeepCapturingInBackground` | `true` | Keep showing data after the game is alt-tabbed but still running. Set to `false` to stop as soon as it loses focus. |
+| `NoCaptureText` | `Nothing to capture` | Text shown by the `windowtitle` sensor when no game is being captured. Leave empty for a blank title. |
 
 ## Sensors
 

@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text;
+using InfoPanel.FPS.Configuration;
 using InfoPanel.FPS.Constants;
 using InfoPanel.FPS.Interfaces;
 using InfoPanel.FPS.Models;
@@ -18,19 +19,21 @@ namespace InfoPanel.FPS.Services
     {
         private IntPtr _eventHook;
         private readonly User32.WinEventProc _winEventProcDelegate;
+        private readonly PluginConfigurationService _configuration;
         private DateTime _lastEventTime = DateTime.MinValue;
         private volatile bool _isMonitoring;
 
         /// <summary>
-        /// Event fired when a fullscreen window is detected or lost.
+        /// Event fired when a target window is detected or lost.
         /// </summary>
         public event Action<WindowInformation>? WindowChanged;
 
         /// <summary>
         /// Initializes a new instance of the WindowDetectionService.
         /// </summary>
-        public WindowDetectionService()
+        public WindowDetectionService(PluginConfigurationService configuration)
         {
+            _configuration = configuration;
             _winEventProcDelegate = new User32.WinEventProc(WinEventProc);
         }
 
@@ -65,22 +68,24 @@ namespace InfoPanel.FPS.Services
         }
 
         /// <summary>
-        /// Gets information about the current fullscreen window.
-        /// This method replicates the original GetActiveFullscreenProcessIdAndTitle logic.
+        /// Gets information about the current target window. Fullscreen is required when
+        /// OnlyFullscreen is enabled; otherwise a regular foreground window is returned too.
         /// </summary>
-        /// <returns>Window information or null if no fullscreen window is detected.</returns>
-        public WindowInformation? GetCurrentFullscreenWindow()
+        /// <returns>Window information or null if no eligible window is detected.</returns>
+        public WindowInformation? GetCurrentTargetWindow()
         {
+            bool onlyFullscreen = _configuration.Current.OnlyFullscreen;
+
             HWND hWnd = GetForegroundWindow();
             if (hWnd == IntPtr.Zero)
             {
-                Console.WriteLine("GetCurrentFullscreenWindow: No foreground window");
+                Console.WriteLine("GetCurrentTargetWindow: No foreground window");
                 return null;
             }
 
             if (!GetWindowRect(hWnd, out RECT windowRect))
             {
-                Console.WriteLine($"GetCurrentFullscreenWindow: Failed to get window rectangle for hWnd {hWnd}");
+                Console.WriteLine($"GetCurrentTargetWindow: Failed to get window rectangle for hWnd {hWnd}");
                 return null;
             }
 
@@ -88,14 +93,14 @@ namespace InfoPanel.FPS.Services
             HMONITOR hMonitor = MonitorFromWindow(hWnd, MonitorFlags.MONITOR_DEFAULTTONEAREST);
             if (hMonitor == IntPtr.Zero)
             {
-                Console.WriteLine($"GetCurrentFullscreenWindow: No monitor found for hWnd {hWnd}");
+                Console.WriteLine($"GetCurrentTargetWindow: No monitor found for hWnd {hWnd}");
                 return null;
             }
 
             var monitorInfo = new MONITORINFO { cbSize = (uint)Marshal.SizeOf<MONITORINFO>() };
             if (!GetMonitorInfo(hMonitor, ref monitorInfo))
             {
-                Console.WriteLine($"GetCurrentFullscreenWindow: Failed to get monitor info for monitor {hMonitor}");
+                Console.WriteLine($"GetCurrentTargetWindow: Failed to get monitor info for monitor {hMonitor}");
                 return null;
             }
 
@@ -103,12 +108,12 @@ namespace InfoPanel.FPS.Services
             bool isPrimaryMonitor = monitorInfo.dwFlags.HasFlag(User32.MonitorInfoFlags.MONITORINFOF_PRIMARY);
             if (!isPrimaryMonitor)
             {
-                Console.WriteLine($"GetCurrentFullscreenWindow: Window {hWnd} is not on primary monitor, skipping");
+                Console.WriteLine($"GetCurrentTargetWindow: Window {hWnd} is not on primary monitor, skipping");
                 return null;
             }
 
             var monitorRect = monitorInfo.rcMonitor;
-            
+
             // Calculate areas for fullscreen detection
             long windowArea = (long)(windowRect.right - windowRect.left) * (windowRect.bottom - windowRect.top);
             long monitorArea = (long)(monitorRect.right - monitorRect.left) * (monitorRect.bottom - monitorRect.top);
@@ -118,10 +123,10 @@ namespace InfoPanel.FPS.Services
             {
                 if (DwmGetWindowAttribute(hWnd, DWMWINDOWATTRIBUTE.DWMWA_EXTENDED_FRAME_BOUNDS, out RECT extendedFrameBounds).Succeeded)
                 {
-                    long extendedArea = (long)(extendedFrameBounds.right - extendedFrameBounds.left) * 
+                    long extendedArea = (long)(extendedFrameBounds.right - extendedFrameBounds.left) *
                                       (extendedFrameBounds.bottom - extendedFrameBounds.top);
                     isFullscreen = extendedArea >= monitorArea * MonitoringConstants.FullscreenAreaThreshold;
-                    
+
                     Console.WriteLine($"Extended bounds check - hWnd: {hWnd}, Area: {extendedArea}, Monitor: {monitorArea}, Fullscreen: {isFullscreen}");
                 }
                 else
@@ -134,17 +139,17 @@ namespace InfoPanel.FPS.Services
                 Console.WriteLine($"Window bounds check - hWnd: {hWnd}, Area: {windowArea}, Monitor: {monitorArea}, Fullscreen: {isFullscreen}");
             }
 
-            if (!isFullscreen)
+            if (!isFullscreen && onlyFullscreen)
             {
-                Console.WriteLine($"Window hWnd {hWnd} is not fullscreen");
+                Console.WriteLine($"Window hWnd {hWnd} is not fullscreen and OnlyFullscreen is enabled");
                 return null;
             }
 
             // Get process ID and validate
             GetWindowThreadProcessId(hWnd, out uint pid);
-            if (!IsValidApplicationPid(pid))
+            if (!IsValidApplicationPid(pid, out string processName))
             {
-                Console.WriteLine($"Invalid PID {pid} for hWnd {hWnd}");
+                Console.WriteLine($"Invalid or excluded PID {pid} for hWnd {hWnd}");
                 return null;
             }
 
@@ -154,12 +159,13 @@ namespace InfoPanel.FPS.Services
             var windowInfo = new WindowInformation
             {
                 ProcessId = pid,
+                ProcessName = processName,
                 WindowHandle = (IntPtr)hWnd,
                 WindowTitle = windowTitle,
-                IsFullscreen = true
+                IsFullscreen = isFullscreen
             };
 
-            Console.WriteLine($"Fullscreen window detected - hWnd: {hWnd}, PID: {pid}, Title: {windowTitle}");
+            Console.WriteLine($"Target window detected - hWnd: {hWnd}, PID: {pid}, Process: {processName}, Fullscreen: {isFullscreen}, Title: {windowTitle}");
             return windowInfo;
         }
 
@@ -257,11 +263,16 @@ namespace InfoPanel.FPS.Services
                 // Check if window is fullscreen
                 windowInfo.IsFullscreen = IsWindowFullscreen(hWnd);
 
-                // Validate process
-                if (!IsValidApplicationPid(pid))
+                // Validate process and apply the user's exclusion list
+                if (!IsValidApplicationPid(pid, out string processName))
                 {
                     windowInfo.ProcessId = 0;
+                    windowInfo.ProcessName = string.Empty;
                     windowInfo.IsFullscreen = false;
+                }
+                else
+                {
+                    windowInfo.ProcessName = processName;
                 }
             }
             catch (Exception ex)
@@ -356,12 +367,14 @@ namespace InfoPanel.FPS.Services
         /// <summary>
         /// Validates if a PID belongs to a legitimate application with a main window.
         /// </summary>
-        private static bool IsValidApplicationPid(uint pid)
+        private bool IsValidApplicationPid(uint pid, out string processName)
         {
+            processName = string.Empty;
+
             try
             {
                 using var process = Process.GetProcessById((int)pid);
-                
+
                 // Exclude InfoPanel's own process
                 uint currentProcessId = (uint)Environment.ProcessId;
                 if (pid == currentProcessId)
@@ -369,31 +382,40 @@ namespace InfoPanel.FPS.Services
                     Console.WriteLine($"PID validation - Excluding own process: {pid}");
                     return false;
                 }
-                
+
                 // Basic validation
                 if (pid <= 4 || process.MainWindowHandle == IntPtr.Zero)
                 {
                     Console.WriteLine($"PID validation - PID: {pid}, MainWindow: {process.MainWindowHandle}, Invalid: basic validation failed");
                     return false;
                 }
-                
+
+                processName = process.ProcessName;
+                string lowerName = processName.ToLowerInvariant();
+
                 // Exclude common system processes and overlays
-                string processName = process.ProcessName.ToLowerInvariant();
-                string[] excludedProcesses = 
+                string[] excludedProcesses =
                 {
                     "dwm", "explorer", "winlogon", "csrss", "lsass", "services", "svchost",
                     "infopanel", "displaywindow", "windowsshell", "systemsettings", "shell"
                 };
-                
+
                 foreach (string excluded in excludedProcesses)
                 {
-                    if (processName.Contains(excluded))
+                    if (lowerName.Contains(excluded))
                     {
                         Console.WriteLine($"PID validation - Excluding process: {pid} ({processName})");
                         return false;
                     }
                 }
-                
+
+                // Apply the user's exclusion list from InfoPanel.FPS.dll.ini
+                if (_configuration.Current.IsProcessExcluded(processName))
+                {
+                    Console.WriteLine($"PID validation - Excluding process from config: {pid} ({processName})");
+                    return false;
+                }
+
                 Console.WriteLine($"PID validation - PID: {pid}, Process: {processName}, Valid: true");
                 return true;
             }

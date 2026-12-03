@@ -1,3 +1,4 @@
+using InfoPanel.FPS.Configuration;
 using InfoPanel.FPS.Constants;
 using InfoPanel.FPS.Interfaces;
 using InfoPanel.FPS.Models;
@@ -43,6 +44,7 @@ namespace InfoPanel.FPS
         private readonly IWindowDetectionService _windowDetectionService;
         private readonly ISystemInformationService _systemInfoService;
         private readonly ISensorManagementService _sensorService;
+        private readonly PluginConfigurationService _configurationService;
 
         private readonly MonitoringState _currentState = new();
         private CancellationTokenSource? _cancellationTokenSource;
@@ -62,11 +64,14 @@ namespace InfoPanel.FPS
             System.Diagnostics.Debug.WriteLine("=== InfoPanel.FPS Constructor Called ===");
             Console.WriteLine("=== InfoPanel.FPS Constructor Called ===");
 
+            // Load the user options next to the plugin DLL.
+            _configurationService = new PluginConfigurationService(GetConfigPath());
+
             // Initialize services - in a real DI scenario, these would be injected
             _performanceService = new HybridPerformanceMonitoringService();
-            _windowDetectionService = new WindowDetectionService();
+            _windowDetectionService = new WindowDetectionService(_configurationService);
             _systemInfoService = new SystemInformationService();
-            _sensorService = new SensorManagementService();
+            _sensorService = new SensorManagementService(_configurationService);
 
             // Subscribe to service events
             _performanceService.MetricsUpdated += OnPerformanceMetricsUpdated;
@@ -76,9 +81,9 @@ namespace InfoPanel.FPS
         }
 
         /// <summary>
-        /// No configuration file is used.
+        /// User-editable options for exclusions, fullscreen-only and capture text.
         /// </summary>
-        public override string? ConfigFilePath => null;
+        public override string? ConfigFilePath => _configurationService?.FilePath;
 
         /// <summary>
         /// Updates occur every 1 second for stable UI refreshes.
@@ -155,9 +160,13 @@ namespace InfoPanel.FPS
         {
             try
             {
+                // Pick up edits to InfoPanel.FPS.dll.ini without a restart.
+                _configurationService.ReloadIfChanged();
+                var configuration = _configurationService.Current;
+
                 // Keep capturing the tracked process even when it is not in the foreground.
-                // Only stop when it exits or when a different fullscreen app takes over.
-                var currentWindow = _windowDetectionService.GetCurrentFullscreenWindow();
+                // Only stop when it exits, is excluded, or another target app takes over.
+                var currentWindow = _windowDetectionService.GetCurrentTargetWindow();
                 uint foregroundPid = currentWindow?.ProcessId ?? 0;
                 uint trackedPid = _currentState.Window.ProcessId;
 
@@ -168,9 +177,19 @@ namespace InfoPanel.FPS
                         Console.WriteLine($"UpdateAsync: Monitored process {trackedPid} no longer exists; stopping monitoring");
                         await StopMonitoringAsync().ConfigureAwait(false);
                     }
+                    else if (IsTrackedProcessExcluded())
+                    {
+                        Console.WriteLine($"UpdateAsync: Monitored process {trackedPid} is excluded by configuration; stopping monitoring");
+                        await StopMonitoringAsync().ConfigureAwait(false);
+                    }
+                    else if (!configuration.KeepCapturingInBackground && foregroundPid == 0)
+                    {
+                        Console.WriteLine($"UpdateAsync: Monitored process {trackedPid} lost foreground focus and background capture is disabled");
+                        await StopMonitoringAsync().ConfigureAwait(false);
+                    }
                     else if (foregroundPid != 0 && foregroundPid != trackedPid)
                     {
-                        Console.WriteLine($"UpdateAsync: Fullscreen PID changed from {trackedPid} to {foregroundPid}; switching capture");
+                        Console.WriteLine($"UpdateAsync: Target PID changed from {trackedPid} to {foregroundPid}; switching capture");
                         await StopMonitoringAsync().ConfigureAwait(false);
                     }
                     else if (!string.IsNullOrWhiteSpace(currentWindow?.WindowTitle)
@@ -216,7 +235,7 @@ namespace InfoPanel.FPS
             {
                 await Task.Delay(500).ConfigureAwait(false); // Small delay for stabilization
                 
-                var currentWindow = _windowDetectionService.GetCurrentFullscreenWindow();
+                var currentWindow = _windowDetectionService.GetCurrentTargetWindow();
                 if (currentWindow?.IsValid == true)
                 {
                     _currentState.Window = currentWindow;
@@ -239,7 +258,10 @@ namespace InfoPanel.FPS
             {
                 while (!cancellationToken.IsCancellationRequested)
                 {
-                    var currentWindow = _windowDetectionService.GetCurrentFullscreenWindow();
+                    _configurationService.ReloadIfChanged();
+                    var configuration = _configurationService.Current;
+
+                    var currentWindow = _windowDetectionService.GetCurrentTargetWindow();
                     var systemInfo = _systemInfoService.GetSystemInformation();
                     uint foregroundPid = currentWindow?.ProcessId ?? 0;
                     uint trackedPid = _currentState.Window.ProcessId;
@@ -253,7 +275,7 @@ namespace InfoPanel.FPS
 
                     if (foregroundPid != 0 && !_performanceService.IsMonitoring)
                     {
-                        Console.WriteLine($"STARTING monitoring for fullscreen app PID {foregroundPid}");
+                        Console.WriteLine($"STARTING monitoring for target app PID {foregroundPid}");
                         _currentState.Window = currentWindow!;
                         _currentState.System = systemInfo;
                         _currentState.IsMonitoring = true;
@@ -277,6 +299,18 @@ namespace InfoPanel.FPS
                         if (!IsProcessRunning(trackedPid))
                         {
                             Console.WriteLine($"Currently monitored process {trackedPid} no longer exists, stopping monitoring");
+                            await StopMonitoringAsync().ConfigureAwait(false);
+                            _currentState.System = systemInfo;
+                        }
+                        else if (IsTrackedProcessExcluded())
+                        {
+                            Console.WriteLine($"Currently monitored process {trackedPid} is excluded by configuration, stopping monitoring");
+                            await StopMonitoringAsync().ConfigureAwait(false);
+                            _currentState.System = systemInfo;
+                        }
+                        else if (!configuration.KeepCapturingInBackground && foregroundPid == 0)
+                        {
+                            Console.WriteLine($"Currently monitored process {trackedPid} lost foreground focus and background capture is disabled, stopping monitoring");
                             await StopMonitoringAsync().ConfigureAwait(false);
                             _currentState.System = systemInfo;
                         }
@@ -318,6 +352,47 @@ namespace InfoPanel.FPS
             {
                 Console.WriteLine($"Continuous monitoring loop error: {ex}");
             }
+        }
+
+        /// <summary>
+        /// Returns true when the currently tracked process matches the user's exclusion list.
+        /// </summary>
+        private bool IsTrackedProcessExcluded()
+        {
+            string processName = _currentState.Window.ProcessName;
+            if (string.IsNullOrWhiteSpace(processName) && _currentState.Window.ProcessId != 0)
+                processName = TryGetProcessName(_currentState.Window.ProcessId) ?? string.Empty;
+
+            return _configurationService.Current.IsProcessExcluded(processName);
+        }
+
+        private static string? TryGetProcessName(uint processId)
+        {
+            try
+            {
+                using var process = System.Diagnostics.Process.GetProcessById((int)processId);
+                return process.ProcessName;
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        private static string GetConfigPath()
+        {
+            try
+            {
+                string? location = typeof(FpsPlugin).Assembly.Location;
+                if (!string.IsNullOrEmpty(location))
+                    return Path.Combine(Path.GetDirectoryName(location)!, "InfoPanel.FPS.dll.ini");
+            }
+            catch
+            {
+                // Fall through.
+            }
+
+            return Path.Combine(AppContext.BaseDirectory, "InfoPanel.FPS.dll.ini");
         }
 
         /// <summary>
@@ -456,6 +531,13 @@ namespace InfoPanel.FPS
                     && (!windowInfo.IsValid || windowInfo.ProcessId != _currentState.Window.ProcessId))
                 {
                     Console.WriteLine($"Ignoring foreground window change to PID {windowInfo.ProcessId}; still capturing PID {_currentState.Window.ProcessId}");
+                    return;
+                }
+
+                // Do not show a regular app as "currently capturing" when fullscreen-only is on.
+                if (_configurationService.Current.OnlyFullscreen && !windowInfo.IsFullscreen)
+                {
+                    Console.WriteLine($"Ignoring non-fullscreen window change to PID {windowInfo.ProcessId}; OnlyFullscreen is enabled");
                     return;
                 }
 

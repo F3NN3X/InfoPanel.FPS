@@ -182,6 +182,11 @@ namespace InfoPanel.FPS.Models
         public uint ProcessId { get; set; }
 
         /// <summary>
+        /// Process name of the monitored application (without .exe).
+        /// </summary>
+        public string ProcessName { get; set; } = string.Empty;
+
+        /// <summary>
         /// Title of the monitored window.
         /// </summary>
         public string WindowTitle { get; set; } = string.Empty;
@@ -199,7 +204,7 @@ namespace InfoPanel.FPS.Models
         /// <summary>
         /// Indicates whether this represents a valid monitored window.
         /// </summary>
-        public bool IsValid => ProcessId > 0 && WindowHandle != IntPtr.Zero && IsFullscreen;
+        public bool IsValid => ProcessId > 0 && WindowHandle != IntPtr.Zero;
     }
 
     /// <summary>

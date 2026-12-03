@@ -123,6 +123,10 @@
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
       <TargetPath>PluginInfo.ini</TargetPath>
     </None>
+    <None Update="InfoPanel.FPS.dll.ini">
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+      <TargetPath>InfoPanel.FPS.dll.ini</TargetPath>
+    </None>
     <!-- Native PresentData provider. Built by scripts/build-native.ps1; optional (managed ETW fallback). -->
     <None Include="..\native\bin\Release\infopanel-presentmon.dll" Condition="Exists('..\native\bin\Release\infopanel-presentmon.dll')">
       <Link>infopanel-presentmon.dll</Link>

@@ -1,3 +1,4 @@
+using InfoPanel.FPS.Configuration;
 using InfoPanel.FPS.Constants;
 using InfoPanel.FPS.Interfaces;
 using InfoPanel.FPS.Models;
@@ -40,6 +41,7 @@ namespace InfoPanel.FPS.Services
         private readonly PluginSensor _gpuClockSensor;
         private readonly PluginSensor _gpuMemoryUsedSensor;
         private readonly PluginText _graphicsApiSensor;
+        private readonly PluginConfigurationService _configuration;
         private readonly PluginText _presentModeSensor;
         private readonly PluginText _displayModeSensor;
         private readonly PluginText _frameGenerationSensor;
@@ -50,8 +52,10 @@ namespace InfoPanel.FPS.Services
         /// <summary>
         /// Initializes a new instance of the SensorManagementService.
         /// </summary>
-        public SensorManagementService()
+        public SensorManagementService(PluginConfigurationService configuration)
         {
+            _configuration = configuration;
+
             // Initialize performance sensors
             _fpsSensor = new PluginSensor(
                 SensorConstants.FpsSensorId,
@@ -356,7 +360,7 @@ namespace InfoPanel.FPS.Services
                 }
                 else
                 {
-                    _windowTitleSensor.Value = state.IsMonitoring ? SensorConstants.NoCapture : SensorConstants.DefaultWindowTitle;
+                    _windowTitleSensor.Value = _configuration.Current.NoCaptureText;
                 }
 
                 // Update system information (always available)
@@ -410,7 +414,7 @@ namespace InfoPanel.FPS.Services
                 _gpuMemoryUsedSensor.Value = 0;
 
                 // Reset information sensors to defaults
-                _windowTitleSensor.Value = SensorConstants.DefaultWindowTitle;
+                _windowTitleSensor.Value = _configuration.Current.NoCaptureText;
                 _resolutionSensor.Value = SensorConstants.DefaultResolution;
                 _refreshRateSensor.Value = 0;
                 _gpuNameSensor.Value = SensorConstants.DefaultGpuName;
@@ -535,7 +539,7 @@ namespace InfoPanel.FPS.Services
                 }
                 else
                 {
-                    _windowTitleSensor.Value = SensorConstants.NoCapture;
+                    _windowTitleSensor.Value = _configuration.Current.NoCaptureText;
                 }
 
                 Console.WriteLine($"Window sensor updated - Title: {_windowTitleSensor.Value}");
