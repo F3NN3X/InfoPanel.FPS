@@ -27,6 +27,7 @@ namespace InfoPanel.FPS.Services
         private uint _currentPid;
         private string? _graphicsApiDetail;
         private string? _frameGenerationTechnology;
+        private string? _frameGenerationConfigLabel;
         private long _lastFrameGenerationScan;
         private string _status = "Not started";
         private bool _initialized;
@@ -128,12 +129,14 @@ namespace InfoPanel.FPS.Services
             // capture to distinguish D3D11/D3D12/Vulkan/OpenGL where the process allows it.
             var graphicsApiDetail = GraphicsApiDetector.Detect(processId);
             var frameGenerationTechnology = GraphicsApiDetector.DetectFrameGeneration(processId);
+            var frameGenerationConfigLabel = FrameGenerationConfigDetector.Detect(processId);
 
             lock (_gate)
             {
                 _currentPid = processId;
                 _graphicsApiDetail = graphicsApiDetail;
                 _frameGenerationTechnology = frameGenerationTechnology;
+                _frameGenerationConfigLabel = frameGenerationConfigLabel;
                 _lastFrameGenerationScan = Environment.TickCount64;
                 _aggregator.Reset();
                 ResetSessionStats();
@@ -184,6 +187,7 @@ namespace InfoPanel.FPS.Services
 
                 _graphicsApiDetail = null;
                 _frameGenerationTechnology = null;
+                _frameGenerationConfigLabel = null;
                 _lastFrameGenerationScan = 0;
                 _aggregator.Reset();
                 ResetSessionStats();
@@ -229,13 +233,22 @@ namespace InfoPanel.FPS.Services
                         if (pid != 0)
                         {
                             var technology = GraphicsApiDetector.DetectFrameGeneration(pid);
+                            var configLabel = FrameGenerationConfigDetector.Detect(pid);
                             lock (_gate)
                             {
-                                if (_currentPid == pid
-                                    && !string.Equals(_frameGenerationTechnology, technology, StringComparison.Ordinal))
+                                if (_currentPid == pid)
                                 {
-                                    _frameGenerationTechnology = technology;
-                                    Console.WriteLine($"NativePresentMonMetricsService: frame generation runtime = {technology ?? "none"}");
+                                    if (!string.Equals(_frameGenerationTechnology, technology, StringComparison.Ordinal))
+                                    {
+                                        _frameGenerationTechnology = technology;
+                                        Console.WriteLine($"NativePresentMonMetricsService: frame generation runtime = {technology ?? "none"}");
+                                    }
+
+                                    if (!string.Equals(_frameGenerationConfigLabel, configLabel, StringComparison.Ordinal))
+                                    {
+                                        _frameGenerationConfigLabel = configLabel;
+                                        Console.WriteLine($"NativePresentMonMetricsService: frame generation config = {configLabel ?? "none"}");
+                                    }
                                 }
                             }
                         }
@@ -310,7 +323,7 @@ namespace InfoPanel.FPS.Services
                 AllowsTearing = snapshot.AllowsTearing ? "Yes" : "No",
                 PresentMode = TranslatePresentMode(snapshot.PresentMode),
                 DisplayMode = DeriveDisplayMode(snapshot.PresentMode),
-                FrameGeneration = TranslateFrameGeneration(snapshot, _frameGenerationTechnology),
+                FrameGeneration = TranslateFrameGeneration(snapshot, _frameGenerationTechnology, _frameGenerationConfigLabel),
                 GraphicsApi = DescribeGraphicsApi(snapshot.Runtime, _graphicsApiDetail),
                 Status = _status,
                 FrameTimeCount = snapshot.FrameTimeCount,
@@ -381,7 +394,8 @@ namespace InfoPanel.FPS.Services
 
         private static string TranslateFrameGeneration(
             NativeFrameAggregator.Snapshot snapshot,
-            string? detectedTechnology)
+            string? detectedTechnology,
+            string? configLabel)
         {
             switch (snapshot.FrameType)
             {
@@ -396,6 +410,11 @@ namespace InfoPanel.FPS.Services
                 case 1:
                     return "Unknown";
             }
+
+            // The game's own GameUserSettings.ini is the most reliable non-provider
+            // source: it tells us which FG mode is selected, including the multiplier.
+            if (!string.IsNullOrWhiteSpace(configLabel))
+                return configLabel;
 
             // Without the Intel-PresentMon instrumentation provider, the frame type is
             // unavailable. Compare displayed frames against presented frames instead:
