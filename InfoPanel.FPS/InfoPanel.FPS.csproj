@@ -14,7 +14,7 @@
     <!-- Limit satellite resources to English only -->
     <SatelliteResourceLanguages>en-US</SatelliteResourceLanguages>
     <!-- Define the plugin version -->
-    <Version>1.1.2</Version>
+    <Version>2.0.0</Version>
     <!-- Customize output path for Release builds -->
     <OutputPath Condition="'$(Configuration)' == 'Release'">bin\Release\net8.0-windows\InfoPanel.FPS-v$(Version)\InfoPanel.FPS</OutputPath>
     <!-- Prevent appending TargetFramework to OutputPath -->
@@ -27,11 +27,19 @@
     <GenerateRuntimeConfigurationFiles>false</GenerateRuntimeConfigurationFiles>
   </PropertyGroup>
 
+  <!-- The plugin is non-functional without the bundled PresentMon service and API. -->
+  <Target Name="CheckPresentMonBinaries" BeforeTargets="Build">
+    <Error Condition="!Exists('$(MSBuildProjectDirectory)\ThirdParty\PresentMon\PresentMonService.exe') Or !Exists('$(MSBuildProjectDirectory)\ThirdParty\PresentMon\PresentMonAPI2.dll')"
+           Text="PresentMon binaries are missing. Run scripts/fetch-presentmon.ps1 before building." />
+  </Target>
+
   <!-- Post-build event commands -->
   <Target Name="MoveDependencyFiles" AfterTargets="Build">
     <ItemGroup>
-      <SubdirDLLs Include="$(OutputPath)**\*.dll" Exclude="$(OutputPath)*.dll" />
-      <SubdirPDBs Include="$(OutputPath)**\*.pdb" Exclude="$(OutputPath)*.pdb" />
+      <!-- Flatten NuGet runtime DLLs into the plugin root, but keep the bundled PresentMon
+           service in its ThirdParty/PresentMon folder where the host looks for it. -->
+      <SubdirDLLs Include="$(OutputPath)**\*.dll" Exclude="$(OutputPath)*.dll;$(OutputPath)ThirdParty\**\*.dll" />
+      <SubdirPDBs Include="$(OutputPath)**\*.pdb" Exclude="$(OutputPath)*.pdb;$(OutputPath)ThirdParty\**\*.pdb" />
     </ItemGroup>
     
     <Copy SourceFiles="@(SubdirDLLs)" DestinationFolder="$(OutputPath)" />
@@ -93,9 +101,6 @@
   </Target>
 
   <ItemGroup>
-    <PackageReference Include="PresentMonFps" Version="2.0.5" />
-    <PackageReference Include="System.Diagnostics.DiagnosticSource" Version="9.0.2" />
-    <PackageReference Include="System.Diagnostics.Tools" Version="4.3.0" />
     <PackageReference Include="System.Management" Version="9.0.5" />
     <PackageReference Include="Vanara.PInvoke.DwmApi" Version="4.0.6" />
     <PackageReference Include="Vanara.PInvoke.User32" Version="4.0.5" />
@@ -112,6 +117,10 @@
     <None Update="PluginInfo.ini">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
       <TargetPath>PluginInfo.ini</TargetPath>
+    </None>
+    <!-- Bundled PresentMon service and client API. Fetched by scripts/fetch-presentmon.ps1. -->
+    <None Update="ThirdParty\PresentMon\**\*">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
   </ItemGroup>
 

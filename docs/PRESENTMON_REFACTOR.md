@@ -1,10 +1,29 @@
 # InfoPanel.FPS: native PresentMon API refactor
 
-Status: **plan, no code yet** (written 2026-10-14). Target version: **2.0.0**.
+Status: **implemented in v2.0.0** (plan written 2026-10-14, implemented 2026-12-03). Target version: **2.0.0**.
 
 Decision: drop the `PresentMonFps` NuGet package and integrate Intel's PresentMon API 2
 (`PresentMonAPI2.dll` talking to `PresentMonService.exe`) directly. The plugin bundles both binaries
 from one PresentMon release and runs its own private service instance, so nothing has to be installed.
+
+## Implementation notes (v2.0.0)
+
+- Pinned to **PresentMon 2.6.0** (API 3.4). `scripts/fetch-presentmon.ps1` downloads and SHA-256
+  verifies the MSI, then extracts `PresentMonService.exe`, `PresentMonAPI2.dll`, `ddETWExternal.xml`
+  and `LICENSE.txt` into `InfoPanel.FPS/ThirdParty/PresentMon/`.
+- The private service uses `Local\infopanel_fps_pm` rather than `Global\...`. A session-local shared
+  memory prefix lets the service run without elevation on machines where the user is allowed to
+  create ETW sessions (for example, a member of **Performance Log Users**). ETW session creation
+  still requires that privilege; the plugin reports the failure through the `status` sensor.
+- One dynamic query supplies the aggregate metrics; a second frame query supplies raw frame times
+  for accurate 1% / 0.1% lows. Queries are built from PresentMon introspection, so unsupported
+  vendor/driver metrics are skipped instead of rejecting the whole query.
+- New components: `Native/PresentMonApi.cs`, `Services/PresentMonIntrospection.cs`,
+  `Services/PresentMonHost.cs`, `Services/PresentMonClient.cs`,
+  `Services/PresentMonMetricsService.cs`.
+- Implemented sensors cover the existing ids plus the new frame/GPU/CPU/static sensors listed in
+  section 4. CPU power/temperature remain availability-dependent.
+
 
 ---
 

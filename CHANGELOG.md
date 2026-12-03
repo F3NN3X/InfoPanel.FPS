@@ -1,5 +1,33 @@
 # CHANGELOG
 
+## v2.0.0 (December 3, 2026)
+
+- **Native PresentMon 2.6.0 integration**
+  - Replaced the `PresentMonFps` NuGet package and its TraceEvent/DxgKrnl implementation with Intel's PresentMon API 2 (`PresentMonAPI2.dll`, API 3.4).
+  - The plugin now bundles `PresentMonService.exe`, `PresentMonAPI2.dll` and `ddETWExternal.xml` from PresentMon 2.6.0 and runs a private service instance, so no PresentMon install is required.
+  - The service starts with the plugin at login, before games and anti-cheat, matching the ETW lifecycle fix shipped in PresentMon 2.5+ ([#573](https://github.com/GameTechDev/PresentMon/issues/573)).
+  - Added a kill-on-close job object so the service dies with InfoPanel, plus stale ETW session cleanup and a shared-service fallback.
+  - Added `scripts/fetch-presentmon.ps1`, which downloads the pinned 2.6.0 MSI, verifies its SHA-256 and extracts the binaries; the release workflow runs it before building.
+
+- **New metrics and sensors**
+  - 0.1% low FPS, average/min/max FPS, presented FPS and application FPS.
+  - GPU busy/wait/time, CPU busy/wait, display/GPU latency, dropped frames.
+  - GPU utilization, power, temperature, clock and memory used.
+  - CPU utilization, power, temperature and clock.
+  - Graphics API, present mode, display mode and frame generation.
+  - PresentMon status sensor.
+  - Existing sensor ids (`fps`, `1% low fps`, `current frame time`, `windowtitle`, `resolution`, `refreshrate`, `gpu-name`) are unchanged for dashboard compatibility.
+
+- **Correctness and reliability**
+  - Metrics are registered only when PresentMon introspection reports them as available for the active GPU/CPU, avoiding rejected queries on different vendors and drivers.
+  - 1% and 0.1% lows are computed from a raw frame-time stream, with the dynamic 99th-percentile metric as a fallback.
+  - PresentMon initialization runs in the background so InfoPanel startup is not blocked by service startup.
+  - GPU name comes from PresentMon introspection and falls back to WMI.
+
+- **Build and packaging**
+  - Removed the `PresentMonFps` dependency and its TraceEvent runtime DLLs.
+  - Release zip now contains `ThirdParty/PresentMon/` alongside the plugin DLL.
+
 ## v1.1.2 (October 13, 2025)
 
 - **Improved FPS Display Smoothing**

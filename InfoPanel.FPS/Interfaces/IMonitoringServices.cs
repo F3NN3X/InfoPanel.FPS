@@ -18,6 +18,17 @@ namespace InfoPanel.FPS.Interfaces
         bool IsMonitoring { get; }
 
         /// <summary>
+        /// Human-readable PresentMon host status (running, starting, unavailable: reason).
+        /// </summary>
+        string Status { get; }
+
+        /// <summary>
+        /// Starts the bundled PresentMon service and opens a client session.
+        /// Called once during plugin initialization, before any game starts.
+        /// </summary>
+        void Initialize();
+
+        /// <summary>
         /// Starts monitoring performance for the specified process.
         /// </summary>
         /// <param name="processId">The process ID to monitor.</param>

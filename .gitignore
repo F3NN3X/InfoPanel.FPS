@@ -5,3 +5,10 @@
 # Ignore bin and obj folders anywhere in the project
 **/bin/
 **/obj/
+
+# PresentMon binaries are fetched by scripts/fetch-presentmon.ps1, not committed.
+InfoPanel.FPS/ThirdParty/PresentMon/*.exe
+InfoPanel.FPS/ThirdParty/PresentMon/*.dll
+InfoPanel.FPS/ThirdParty/PresentMon/*.xml
+!InfoPanel.FPS/ThirdParty/PresentMon/LICENSE.txt
+!InfoPanel.FPS/ThirdParty/PresentMon/VERSION.txt

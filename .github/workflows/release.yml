@@ -17,6 +17,10 @@ jobs:
     - name: Checkout code
       uses: actions/checkout@v4
 
+    - name: Fetch PresentMon binaries
+      shell: pwsh
+      run: ./scripts/fetch-presentmon.ps1
+
     - name: Setup .NET
       uses: actions/setup-dotnet@v4
       with:
