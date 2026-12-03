@@ -75,7 +75,9 @@ namespace InfoPanel.FPS.Services
                 _native = new PresentMonDataNative(_dllPath);
                 _native.SetFrameTypeEnabled(EnableFrameTypeProvider);
                 Console.WriteLine($"NativePresentMonMetricsService: frame-type provider {(EnableFrameTypeProvider ? "enabled" : "disabled")}");
+                PluginDebugLog.Write($"Native init: dll={_dllPath}, frameType={EnableFrameTypeProvider}");
                 var rc = _native.Initialize(SessionName);
+                PluginDebugLog.Write($"Native init result: rc={rc}, error='{_native.LastError()}', status={_status}");
                 if (rc != 0)
                 {
                     _status = $"PresentMon data init failed ({rc}): {_native.LastError()}";
@@ -112,9 +114,14 @@ namespace InfoPanel.FPS.Services
 
             var native = _native;
             if (native == null || !_initialized)
+            {
+                PluginDebugLog.Write($"Native start skipped: pid={processId}, native={native != null}, initialized={_initialized}");
                 return;
+            }
 
+            PluginDebugLog.Write($"Native start: pid={processId}");
             var rc = native.StartTracking(processId);
+            PluginDebugLog.Write($"Native start result: pid={processId}, rc={rc}, error='{native.LastError()}'");
             if (rc != 0)
             {
                 lock (_gate)
@@ -137,6 +144,7 @@ namespace InfoPanel.FPS.Services
             }
 
             Console.WriteLine($"NativePresentMonMetricsService: monitoring PID {processId}");
+            PluginDebugLog.Write($"Native monitoring: pid={processId}, status={_status}");
             await Task.CompletedTask;
         }
 
@@ -181,6 +189,8 @@ namespace InfoPanel.FPS.Services
                 if (_initialized)
                     _status = "Running (PresentData)";
             }
+
+            PluginDebugLog.Write("Native stopped");
         }
 
         public PerformanceMetrics? GetCurrentMetrics()
@@ -194,6 +204,8 @@ namespace InfoPanel.FPS.Services
         private async Task PollLoopAsync(CancellationToken cancellationToken)
         {
             long lastPublish = Environment.TickCount64;
+            long lastPollLog = Environment.TickCount64;
+            uint framesSinceLog = 0;
 
             while (!cancellationToken.IsCancellationRequested)
             {
@@ -207,11 +219,21 @@ namespace InfoPanel.FPS.Services
                     var rc = native.Poll(_pollBuffer, (uint)_pollBuffer.Length, out count);
                     if (rc == 0 && count > 0)
                     {
+                        framesSinceLog += count;
                         for (int i = 0; i < count; i++)
                             _aggregator.Add(_pollBuffer[i]);
                     }
 
                     long now = Environment.TickCount64;
+                    if (now - lastPollLog >= 5000)
+                    {
+                        PluginDebugLog.Write(
+                            $"Poll: frames={framesSinceLog}, fps={_latest?.Fps ?? 0:F1}, " +
+                            $"displayed={_latest?.DisplayedFps ?? 0:F1}, status={_status}");
+                        framesSinceLog = 0;
+                        lastPollLog = now;
+                    }
+
                     if (now - lastPublish >= PublishIntervalMs)
                     {
                         native.PollTelemetry(out _telemetry);

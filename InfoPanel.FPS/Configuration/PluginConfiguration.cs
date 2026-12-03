@@ -27,6 +27,7 @@ namespace InfoPanel.FPS.Configuration
         public bool KeepCapturingInBackground { get; }
         public bool KeepTrackedAppWhileRunning { get; }
         public bool EnableFrameTypeProvider { get; }
+        public bool DebugLog { get; }
         public string NoCaptureText { get; }
 
         private PluginConfiguration(
@@ -35,6 +36,7 @@ namespace InfoPanel.FPS.Configuration
             bool keepCapturingInBackground,
             bool keepTrackedAppWhileRunning,
             bool enableFrameTypeProvider,
+            bool debugLog,
             string noCaptureText)
         {
             ExcludedProcesses = excludedProcesses;
@@ -42,6 +44,7 @@ namespace InfoPanel.FPS.Configuration
             KeepCapturingInBackground = keepCapturingInBackground;
             KeepTrackedAppWhileRunning = keepTrackedAppWhileRunning;
             EnableFrameTypeProvider = enableFrameTypeProvider;
+            DebugLog = debugLog;
             NoCaptureText = noCaptureText;
         }
 
@@ -88,7 +91,8 @@ namespace InfoPanel.FPS.Configuration
             bool onlyFullscreen = ParseBool(Get("OnlyFullscreen"), true);
             bool keepCapturingInBackground = ParseBool(Get("KeepCapturingInBackground"), true);
             bool keepTrackedAppWhileRunning = ParseBool(Get("KeepTrackedAppWhileRunning"), true);
-            bool enableFrameTypeProvider = ParseBool(Get("EnableFrameTypeProvider"), false);
+            bool enableFrameTypeProvider = ParseBool(Get("EnableFrameTypeProvider"), true);
+            bool debugLog = ParseBool(Get("DebugLog"), true);
 
             string? noCaptureText = Get("NoCaptureText");
             if (noCaptureText == null)
@@ -102,6 +106,7 @@ namespace InfoPanel.FPS.Configuration
                 keepCapturingInBackground,
                 keepTrackedAppWhileRunning,
                 enableFrameTypeProvider,
+                debugLog,
                 noCaptureText);
         }
 
@@ -113,7 +118,8 @@ namespace InfoPanel.FPS.Configuration
                 onlyFullscreen: true,
                 keepCapturingInBackground: true,
                 keepTrackedAppWhileRunning: true,
-                enableFrameTypeProvider: false,
+                enableFrameTypeProvider: true,
+                debugLog: true,
                 DefaultNoCaptureText);
         }
 

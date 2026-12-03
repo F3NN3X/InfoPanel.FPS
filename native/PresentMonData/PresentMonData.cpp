@@ -65,7 +65,7 @@ namespace
 
     std::atomic<bool> g_running{ false };
     std::atomic<uint32_t> g_targetPid{ 0 };
-    std::atomic<bool> g_trackFrameType{ false };
+    std::atomic<bool> g_trackFrameType{ true };
 
     void SetError(const std::string& message)
     {
@@ -303,11 +303,11 @@ extern "C"
             g_consumer->mTrackGPU = true;
             g_consumer->mTrackGPUVideo = false;
             g_consumer->mTrackInput = false;
-            // Frame type requires the optional Intel-PresentMon provider. It is enabled
-            // only when the user opts in, because some anti-cheat titles block it.
-            g_consumer->mTrackFrameType = false;
-            g_consumer->mTrackAppTiming = false;
-            g_consumer->mTrackPcLatency = false;
+            // Match PresentMon's normal provider set. The frame-type provider can be
+            // disabled from the plugin configuration when a title blocks it.
+            g_consumer->mTrackFrameType = true;
+            g_consumer->mTrackAppTiming = true;
+            g_consumer->mTrackPcLatency = true;
             g_consumer->SetProviderToggleMode(true);
 
             g_traceSession = std::make_unique<PMTraceSession>();
@@ -377,8 +377,8 @@ extern "C"
         if (g_consumer)
         {
             g_consumer->mTrackFrameType = g_trackFrameType.load();
-            g_consumer->mTrackAppTiming = false;
-            g_consumer->mTrackPcLatency = false;
+            g_consumer->mTrackAppTiming = true;
+            g_consumer->mTrackPcLatency = true;
             g_consumer->ResetPresentTrackingData(true);
             g_consumer->SetEventProcessingEnabled(true);
         }
@@ -386,12 +386,16 @@ extern "C"
         auto status = g_traceSession->StartProviders();
         if (status != ERROR_SUCCESS)
         {
-            // The frame-type provider is optional. Retry once without it so the normal
-            // DxgKrnl/DXGI display analysis still runs.
+            // The Intel-PresentMon / NVIDIA PCL providers are optional. Retry with only
+            // the system providers so frame analysis still works on machines without them.
             g_traceSession->StopProviders();
 
             if (g_consumer)
+            {
                 g_consumer->mTrackFrameType = false;
+                g_consumer->mTrackAppTiming = false;
+                g_consumer->mTrackPcLatency = false;
+            }
 
             status = g_traceSession->StartProviders();
             if (status != ERROR_SUCCESS)

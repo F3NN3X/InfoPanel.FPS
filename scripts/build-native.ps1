@@ -111,7 +111,6 @@ function Get-VcpkgRoot {
 }
 
 $sourceDir = Get-PresentMonSource
-& (Join-Path $PSScriptRoot "patch-presentmon.ps1") -SourceDir $sourceDir
 $vcpkgDir = Get-VcpkgRoot
 $msbuild = Find-MSBuild
 

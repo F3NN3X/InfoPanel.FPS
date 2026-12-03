@@ -65,7 +65,8 @@ The plugin works with InfoPanel's stock plugin loader. The main assembly does no
 | `OnlyFullscreen` | `true` | Only capture fullscreen windows. Set to `false` to also capture regular foreground windows. |
 | `KeepCapturingInBackground` | `true` | Keep showing data after the game is alt-tabbed but still running. Set to `false` to stop as soon as it loses focus. |
 | `KeepTrackedAppWhileRunning` | `true` | Keep the tracked game when another fullscreen app comes to the foreground, as long as the game process is alive. Set to `false` to switch to the new foreground app. |
-| `EnableFrameTypeProvider` | `false` | Enable the optional Intel-PresentMon provider for frame-generation labels. Leave off for anti-cheat games that block the provider; the frame-type sensor then reports `Not available`. |
+| `EnableFrameTypeProvider` | `true` | Enable the Intel-PresentMon frame-type provider. Set to `false` for anti-cheat games that block the provider; the frame-type sensor then reports `Not available`. |
+| `DebugLog` | `true` | Write capture diagnostics to `InfoPanel.FPS-debug.log` next to the plugin DLL. |
 | `NoCaptureText` | `Nothing to capture` | Text shown by the `windowtitle` sensor when no game is being captured. Leave empty for a blank title. |
 
 ## Sensors
@@ -109,7 +110,7 @@ GPU power/temperature/clock/memory and utilization are populated by the native p
 dotnet build InfoPanel.FPS.sln -c Release
 ```
 
-`build-native.ps1` downloads the pinned PresentMon 2.6.0 source, applies `scripts/patch-presentmon.ps1` (AMD FSR FG/NVIDIA DLSS frame types and optional-provider handling), bootstraps the pinned vcpkg baseline, builds `native/PresentMonData`, and writes `native/bin/Release/infopanel-presentmon.dll`. The plugin project copies that DLL into the release folder when present. If it is absent, the plugin still builds and uses the managed ETW fallback.
+`build-native.ps1` downloads the pinned PresentMon 2.6.0 source, bootstraps the pinned vcpkg baseline, builds `native/PresentMonData`, and writes `native/bin/Release/infopanel-presentmon.dll`. The plugin project copies that DLL into the release folder when present. If it is absent, the plugin still builds and uses the managed ETW fallback.
 
 The build writes the plugin folder and zip to `InfoPanel.FPS\bin\Release\net8.0-windows\`. The post-build step moves every dependency into `lib\`, leaving only `InfoPanel.FPS.dll` and `PluginInfo.ini` at the plugin root.
 

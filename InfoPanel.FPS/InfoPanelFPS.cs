@@ -66,6 +66,8 @@ namespace InfoPanel.FPS
 
             // Load the user options next to the plugin DLL.
             _configurationService = new PluginConfigurationService(GetConfigPath());
+            PluginDebugLog.Enabled = _configurationService.Current.DebugLog;
+            PluginDebugLog.Write($"Plugin loaded; config={_configurationService.FilePath}");
 
             // Initialize services - in a real DI scenario, these would be injected
             _performanceService = new HybridPerformanceMonitoringService(_configurationService);
@@ -163,6 +165,7 @@ namespace InfoPanel.FPS
                 // Pick up edits to InfoPanel.FPS.dll.ini without a restart.
                 _configurationService.ReloadIfChanged();
                 var configuration = _configurationService.Current;
+                PluginDebugLog.Enabled = configuration.DebugLog;
 
                 // Keep capturing the tracked process even when it is not in the foreground.
                 // Only stop when it exits, is excluded, or another target app takes over.
@@ -267,6 +270,7 @@ namespace InfoPanel.FPS
                 {
                     _configurationService.ReloadIfChanged();
                     var configuration = _configurationService.Current;
+                    PluginDebugLog.Enabled = configuration.DebugLog;
 
                     var currentWindow = _windowDetectionService.GetCurrentTargetWindow();
                     var systemInfo = _systemInfoService.GetSystemInformation();

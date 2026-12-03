@@ -68,6 +68,7 @@ namespace InfoPanel.FPS.Configuration
                 $"KeepCapturingInBackground={configuration.KeepCapturingInBackground}, " +
                 $"KeepTrackedAppWhileRunning={configuration.KeepTrackedAppWhileRunning}, " +
                 $"EnableFrameTypeProvider={configuration.EnableFrameTypeProvider}, " +
+                $"DebugLog={configuration.DebugLog}, " +
                 $"NoCaptureText='{configuration.NoCaptureText}', " +
                 $"ExcludedProcesses=[{string.Join(", ", configuration.ExcludedProcesses)}]");
         }

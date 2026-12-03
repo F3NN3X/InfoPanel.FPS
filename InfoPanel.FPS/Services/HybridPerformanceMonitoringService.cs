@@ -38,12 +38,14 @@ namespace InfoPanel.FPS.Services
             {
                 _active = _native;
                 Console.WriteLine($"HybridPerformanceMonitoringService: using native PresentData ({_native.Status})");
+                PluginDebugLog.Write($"Hybrid active: native ({_native.Status})");
                 return;
             }
 
             _managed.Initialize();
             _active = _managed;
             Console.WriteLine($"HybridPerformanceMonitoringService: native unavailable, using managed ETW ({_managed.Status})");
+            PluginDebugLog.Write($"Hybrid active: managed ETW ({_managed.Status})");
         }
 
         public async Task StartMonitoringAsync(uint processId, CancellationToken cancellationToken = default)
@@ -59,6 +61,7 @@ namespace InfoPanel.FPS.Services
             if (_active == _native && !_native.IsMonitoring)
             {
                 Console.WriteLine("HybridPerformanceMonitoringService: native tracking failed, falling back to managed ETW");
+                PluginDebugLog.Write($"Hybrid fallback: native tracking failed for pid={processId}; using managed ETW");
                 _managed.Initialize();
                 _active = _managed;
                 await _managed.StartMonitoringAsync(processId, cancellationToken).ConfigureAwait(false);

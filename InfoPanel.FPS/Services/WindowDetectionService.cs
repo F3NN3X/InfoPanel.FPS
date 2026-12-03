@@ -47,6 +47,8 @@ namespace InfoPanel.FPS.Services
         private readonly WinEventDelegate _winEventProcDelegate;
         private readonly PluginConfigurationService _configuration;
         private DateTime _lastEventTime = DateTime.MinValue;
+        private uint _lastLoggedPid;
+        private IntPtr _lastForegroundHwnd;
         private volatile bool _isMonitoring;
 
         /// <summary>
@@ -167,6 +169,14 @@ namespace InfoPanel.FPS.Services
 
             if (!isFullscreen && onlyFullscreen)
             {
+                if (hWnd != _lastForegroundHwnd)
+                {
+                    _lastForegroundHwnd = (IntPtr)hWnd;
+                    GetWindowThreadProcessId(hWnd, out uint foregroundPid);
+                    PluginDebugLog.Write(
+                        $"Foreground non-fullscreen: hWnd={hWnd}, pid={foregroundPid}, " +
+                        $"title='{GetWindowTitle((IntPtr)hWnd)}'");
+                }
                 Console.WriteLine($"Window hWnd {hWnd} is not fullscreen and OnlyFullscreen is enabled");
                 return null;
             }
@@ -190,6 +200,14 @@ namespace InfoPanel.FPS.Services
                 WindowTitle = windowTitle,
                 IsFullscreen = isFullscreen
             };
+
+            if (pid != _lastLoggedPid)
+            {
+                _lastLoggedPid = pid;
+                PluginDebugLog.Write(
+                    $"Target window: pid={pid}, process={processName}, fullscreen={isFullscreen}, " +
+                    $"hWnd={hWnd}, title='{windowTitle}'");
+            }
 
             Console.WriteLine($"Target window detected - hWnd: {hWnd}, PID: {pid}, Process: {processName}, Fullscreen: {isFullscreen}, Title: {windowTitle}");
             return windowInfo;
