@@ -18,6 +18,23 @@ namespace InfoPanel.FPS.Interfaces
         bool IsMonitoring { get; }
 
         /// <summary>
+        /// Total PresentMon frames observed since tracking started. Zero means the tracked
+        /// process has produced no frames yet (launcher, splash screen, or blocked capture).
+        /// </summary>
+        long TotalFramesReceived { get; }
+
+        /// <summary>
+        /// Human-readable PresentMon host status (running, starting, unavailable: reason).
+        /// </summary>
+        string Status { get; }
+
+        /// <summary>
+        /// Starts the bundled PresentMon service and opens a client session.
+        /// Called once during plugin initialization, before any game starts.
+        /// </summary>
+        void Initialize();
+
+        /// <summary>
         /// Starts monitoring performance for the specified process.
         /// </summary>
         /// <param name="processId">The process ID to monitor.</param>
@@ -58,10 +75,11 @@ namespace InfoPanel.FPS.Interfaces
         void StopMonitoring();
 
         /// <summary>
-        /// Gets information about the current fullscreen window.
+        /// Gets information about the current target window (fullscreen, or any foreground
+        /// window when OnlyFullscreen is disabled).
         /// </summary>
-        /// <returns>Window information or null if no fullscreen window is detected.</returns>
-        WindowInformation? GetCurrentFullscreenWindow();
+        /// <returns>Window information or null if no eligible window is detected.</returns>
+        WindowInformation? GetCurrentTargetWindow();
     }
 
     /// <summary>

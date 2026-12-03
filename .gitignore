@@ -5,3 +5,8 @@
 # Ignore bin and obj folders anywhere in the project
 **/bin/
 **/obj/
+
+# Native PresentMon build inputs and outputs (produced by scripts/build-native.ps1)
+native/.cache/
+native/build/
+native/PresentMon-2.6.0/

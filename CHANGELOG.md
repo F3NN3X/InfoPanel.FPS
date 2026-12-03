@@ -1,5 +1,55 @@
 # CHANGELOG
 
+## v1.5.0 (December 3, 2026)
+
+- **Standalone in-process capture**
+  - Removed the `PresentMonFps` NuGet package and its separate TraceEvent capture path.
+  - Added `infopanel-presentmon.dll`, a native provider built from Intel PresentMon 2.6.0's `PresentData` and `CommonUtilities`. It embeds the full `FrameMetrics` analysis (CPU/GPU busy/wait/time/duration, video timing, display/GPU/render/PC/input latency, instrumented timings, animation, PSO compiles, present mode, dropped frames, frame type and more) and runs entirely in-process.
+  - Added a managed `TraceEventSession` fallback used when the native provider is missing or cannot start.
+  - Both paths create the ETW session at plugin startup and enable/disable providers only while tracking, mirroring PresentMon 2.5+'s service lifecycle (`StartTraceW` at startup, `EnableTraceEx2` on tracking) to avoid starting a trace after anti-cheat is running.
+  - No PresentMon service, CLI, or other external process is required.
+  - The managed/native ABI is guarded at load with exported struct sizes, so a stale `infopanel-presentmon.dll` fails with a clear error instead of corrupting memory.
+  - Optional provider tracking (Intel-PresentMon/PCL, input, GPU video, D3D12 shader compiles) is enabled with a three-level fallback; the debug log records `providers=standard`, `providers=advanced`, `core+extended` or `core`.
+  - `AdvancedMode` controls the conditional sensor groups and their providers. Standard mode registers 72 sensors; advanced mode registers 86. Changing it requires an InfoPanel restart.
+  - A direct in-process NVML supplement fills fields the ControlLib providers miss: fan percent/RPM, board/card power, power percent, 3D/compute utilization, memory effective clock/bandwidth and throttle reasons. GPU voltage, memory power/voltage, per-direction memory bandwidth and memory/VR temperature remain unavailable when the driver's NVML does not expose them.
+  - README and the processing docs include a "why some values are zero" table so users can distinguish unavailable metrics from capture failures.
+
+- **Tracking**
+  - Sticky capture keeps the tracked game while it is running, even when another fullscreen app is in the foreground.
+  - No-frames handover: if the tracked app has produced zero PresentMon frames for three seconds and another fullscreen app is in the foreground, capture switches to that app. This fixes titles such as Battlefield 6 when an editor or launcher had already claimed tracking.
+  - A non-blocking transition gate prevents the two monitoring loops from stopping and starting capture at the same time.
+  - Background capture keeps data updating while the game is alt-tabbed.
+
+- **Logging**
+  - Optional debug log (`DebugLog`, `InfoPanel.FPS-debug.log`) with configuration reloads, native init/start results, provider mode, tracking switches, poll counts and CSV failures.
+  - Optional per-frame CSV (`EnableCsvLog`, `CsvLogPath`) with 98 columns: every frame metric plus the latest GPU telemetry snapshot. The path is reloadable and the file is appended with a header for new files.
+  - The debug log and CSV are native-provider features; the managed fallback exposes FPS/frame time/lows only.
+
+- **Frame metrics**
+  - Per-swap-chain tracking so multi-swap-chain processes (browsers, overlays) do not inflate FPS or produce sub-millisecond outliers.
+  - FPS over the last second, application FPS, displayed FPS, frame time, displayed frame time, 1% low, 0.1% low, average/min/max FPS.
+  - CPU busy/wait/time, GPU busy/wait/time/duration, video busy/duration, GPU latency, display latency, dropped frames and animation error/time.
+  - Latency fields: present API, present-to-display, displayed time, render latency, render-start latency, ready-to-display, PC latency, click-to-photon, all-input-to-photon, instrumented timings, between-simulation-start and flip delay.
+  - PSO compile count/time/busy percent from PresentMon's D3D12 shader-compile tracking.
+  - Present mode, display mode, graphics API, sync interval, present flags, tearing and frame type.
+  - Frame generation labels from the Intel-PresentMon provider (Intel XeFG, AMD AFMF in PresentMon 2.6.0). PresentMon 2.6.0 has no NVIDIA DLSS FG or AMD FSR FG frame type; `main` adds AMD FSR FG but still has no DLSS FG. DLSS FG titles therefore report `Not available` until PresentMon adds it. No config or module guessing is used.
+  - PresentMon displayed FPS is exposed separately from presented FPS; application FPS uses PresentMon's CPU frame-time metric.
+  - GPU telemetry from PresentMon's `ControlLib` providers (NVAPI/NVML/ADL/IGCL/WMI): power, card power, power limit, voltage, temperature, VR temperature, clock, effective clock, utilization, 3D/compute and media utilization, fan RPM/percent, memory used/total/utilization/temperature/clock/bandwidth, power/temperature/overvoltage percentages and throttle-limit flags, all in the same native DLL.
+  - Existing sensor ids preserved; new sensors were appended for every added metric.
+
+- **Build**
+  - Added `scripts/build-native.ps1`, which downloads the pinned PresentMon 2.6.0 source, bootstraps a pinned vcpkg baseline and builds the native provider with the VS 2022 C++ toolchain.
+  - Added `global.json` pinning the latest .NET SDK (11.0.100) and updated the release workflow to use it and build the native provider.
+  - The release workflow verifies the tag, csproj version and `PluginInfo.ini` version, checks that the native DLL is packaged, uploads the project-built ZIP, and extracts the matching changelog section for the GitHub release body.
+  - The plugin still targets `net8.0-windows` because `InfoPanel.Plugins.dll` targets .NET 8.
+  - Uses `Microsoft.Diagnostics.Tracing.TraceEvent` 4.0.2.
+  - README and `docs/PRESENTMON_STANDALONE.md` document every ini setting, sensor id and the CSV format.
+
+- **Known gaps**
+  - Optional metrics depend on provider support: PC latency needs NVIDIA PCL, input-to-photon needs input tracking, video busy needs GPU video tracking, PSO compiles need D3D12 shader-compile tracking, and instrumented timings need app instrumentation. Values stay empty when unavailable.
+  - GPU telemetry is vendor- and driver-dependent. Direct NVML fills fan percent/RPM, board power, the 3D/compute split, memory effective clock/bandwidth and throttle reasons, but this RTX 5090/driver still does not expose GPU voltage, memory power/voltage, per-direction memory bandwidth or memory/VR temperature through NVML. Those stay zero.
+  - Frame generation requires the Intel-PresentMon instrumentation provider. PresentMon 2.6.0 has no NVIDIA DLSS FG frame type, so DLSS FG titles show `Not available` until PresentMon adds it.
+
 ## v1.1.2 (October 13, 2025)
 
 - **Improved FPS Display Smoothing**

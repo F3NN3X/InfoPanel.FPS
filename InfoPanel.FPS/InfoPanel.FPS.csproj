@@ -4,17 +4,18 @@
     <TargetFramework>net8.0-windows</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
     <Platforms>x64</Platforms>
     <!-- Ensure all referenced assemblies are copied to the output directory -->
     <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
-    <!-- Disable generation of deps.json -->
+    <!-- The host loader probes lib\; no deps.json is needed. -->
     <GenerateDependencyFile>false</GenerateDependencyFile>
     <!-- Disable generation of PDB files in Release builds -->
     <DebugType Condition="'$(Configuration)' == 'Release'">none</DebugType>
     <!-- Limit satellite resources to English only -->
     <SatelliteResourceLanguages>en-US</SatelliteResourceLanguages>
     <!-- Define the plugin version -->
-    <Version>1.1.2</Version>
+    <Version>1.5.0</Version>
     <!-- Customize output path for Release builds -->
     <OutputPath Condition="'$(Configuration)' == 'Release'">bin\Release\net8.0-windows\InfoPanel.FPS-v$(Version)\InfoPanel.FPS</OutputPath>
     <!-- Prevent appending TargetFramework to OutputPath -->
@@ -27,16 +28,27 @@
     <GenerateRuntimeConfigurationFiles>false</GenerateRuntimeConfigurationFiles>
   </PropertyGroup>
 
-  <!-- Post-build event commands -->
+  <!-- Keep the plugin root minimal: main DLL and ini files. Dependencies go in lib\. -->
   <Target Name="MoveDependencyFiles" AfterTargets="Build">
+    <PropertyGroup>
+      <LibDir>$(OutputPath)lib\</LibDir>
+    </PropertyGroup>
+
     <ItemGroup>
-      <SubdirDLLs Include="$(OutputPath)**\*.dll" Exclude="$(OutputPath)*.dll" />
-      <SubdirPDBs Include="$(OutputPath)**\*.pdb" Exclude="$(OutputPath)*.pdb" />
+      <RootDlls Include="$(OutputPath)*.dll" Exclude="$(OutputPath)InfoPanel.FPS.dll" />
+      <RootPdbs Include="$(OutputPath)*.pdb" Exclude="$(OutputPath)InfoPanel.FPS.pdb" />
+      <RootFilesToLib Include="$(OutputPath)PresentMon-LICENSE.txt" />
+      <SubdirDlls Include="$(OutputPath)**\*.dll" Exclude="$(OutputPath)*.dll;$(OutputPath)lib\**\*.dll" />
+      <SubdirPdbs Include="$(OutputPath)**\*.pdb" Exclude="$(OutputPath)*.pdb;$(OutputPath)lib\**\*.pdb" />
     </ItemGroup>
-    
-    <Copy SourceFiles="@(SubdirDLLs)" DestinationFolder="$(OutputPath)" />
-    <Copy SourceFiles="@(SubdirPDBs)" DestinationFolder="$(OutputPath)" />
-    
+
+    <MakeDir Directories="$(LibDir)" />
+    <Move SourceFiles="@(RootDlls)" DestinationFolder="$(LibDir)" OverwriteReadOnlyFiles="true" ContinueOnError="true" />
+    <Move SourceFiles="@(RootPdbs)" DestinationFolder="$(LibDir)" OverwriteReadOnlyFiles="true" ContinueOnError="true" />
+    <Move SourceFiles="@(RootFilesToLib)" DestinationFolder="$(LibDir)" OverwriteReadOnlyFiles="true" ContinueOnError="true" />
+    <Copy SourceFiles="@(SubdirDlls)" DestinationFolder="$(LibDir)" />
+    <Copy SourceFiles="@(SubdirPdbs)" DestinationFolder="$(LibDir)" />
+
     <!-- Clean up unnecessary directories and files -->
     <ItemGroup>
       <DirectoriesToDelete Include="$(OutputPath)runtimes" />
@@ -46,10 +58,10 @@
       <DirectoriesToDelete Include="$(OutputPath)x86" />
       <FilesToDelete Include="$(OutputPath)*.pdb" Condition="'$(Configuration)' == 'Release'" />
       <FilesToDelete Include="$(OutputPath)*.xml" />
-      <FilesToDelete Include="$(OutputPath)*.json" />
-      <FilesToDelete Include="$(OutputPath)System.CodeDom.dll" />
+      <FilesToDelete Include="$(OutputPath)InfoPanel.FPS.deps.json" />
+      <FilesToDelete Include="$(LibDir)System.CodeDom.dll" />
     </ItemGroup>
-    
+
     <RemoveDir Directories="@(DirectoriesToDelete)" />
     <Delete Files="@(FilesToDelete)" ContinueOnError="true" />
   </Target>
@@ -93,9 +105,7 @@
   </Target>
 
   <ItemGroup>
-    <PackageReference Include="PresentMonFps" Version="2.0.5" />
-    <PackageReference Include="System.Diagnostics.DiagnosticSource" Version="9.0.2" />
-    <PackageReference Include="System.Diagnostics.Tools" Version="4.3.0" />
+    <PackageReference Include="Microsoft.Diagnostics.Tracing.TraceEvent" Version="4.0.2" />
     <PackageReference Include="System.Management" Version="9.0.5" />
     <PackageReference Include="Vanara.PInvoke.DwmApi" Version="4.0.6" />
     <PackageReference Include="Vanara.PInvoke.User32" Version="4.0.5" />
@@ -112,6 +122,19 @@
     <None Update="PluginInfo.ini">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
       <TargetPath>PluginInfo.ini</TargetPath>
+    </None>
+    <None Update="InfoPanel.FPS.dll.ini">
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+      <TargetPath>InfoPanel.FPS.dll.ini</TargetPath>
+    </None>
+    <!-- Native PresentData provider. Built by scripts/build-native.ps1; optional (managed ETW fallback). -->
+    <None Include="..\native\bin\Release\infopanel-presentmon.dll" Condition="Exists('..\native\bin\Release\infopanel-presentmon.dll')">
+      <Link>infopanel-presentmon.dll</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="..\native\bin\Release\PresentMon-LICENSE.txt" Condition="Exists('..\native\bin\Release\PresentMon-LICENSE.txt')">
+      <Link>PresentMon-LICENSE.txt</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
   </ItemGroup>
 

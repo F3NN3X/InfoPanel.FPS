@@ -1,6 +1,6 @@
 # InfoPanel.FPS: native PresentMon API refactor
 
-Status: **plan, no code yet** (written 2026-10-14). Target version: **2.0.0**.
+Status: **service-based prototype** (implemented in PR #5, branch `presentmon-2.6-native`). Superseded for the standalone goal by [`PRESENTMON_STANDALONE.md`](PRESENTMON_STANDALONE.md). Target version: **1.5.0**.
 
 Decision: drop the `PresentMonFps` NuGet package and integrate Intel's PresentMon API 2
 (`PresentMonAPI2.dll` talking to `PresentMonService.exe`) directly. The plugin bundles both binaries
@@ -317,10 +317,6 @@ already looks for where one exists.
 | `gpu memory used` | GPU Memory Used | MB | GPU telemetry | new |
 | `gpu fan` | GPU Fan | RPM | GPU telemetry | new |
 | `gpu throttling` | GPU Throttling | text | throttle-limit flags (power / temp / current / voltage / utilization) | new |
-| `cpu utilization` | CPU Utilization | % | CPU telemetry | new |
-| `cpu power` | CPU Power | W | CPU telemetry | new |
-| `cpu temperature` | CPU Temperature | °C | CPU telemetry (needs socwatch in 2.6, often unavailable) | new |
-| `cpu clock` | CPU Clock | MHz | CPU telemetry | new |
 | `status` | PresentMon Status | text | host state: Running / Starting / Unavailable: reason | new |
 
 Notes:
@@ -377,7 +373,7 @@ Ignore=explorer.exe,Discord.exe,steamwebhelper.exe
   - percentile and low-FPS maths for the frame-stream path;
   - sensor id stability (a snapshot of the id list).
 - **Docs:** update the README (requirements: InfoPanel elevated; bundled PresentMon version; the
-  sensor list), CHANGELOG 2.0.0, and `PluginInfo.ini` description and version.
+  sensor list), CHANGELOG 1.5.0, and `PluginInfo.ini` description and version.
 
 ---
 
@@ -397,7 +393,7 @@ Ignore=explorer.exe,Discord.exe,steamwebhelper.exe
 4. **Metrics:** queries, the swap-chain choice, lows, mapping into `PerformanceMetrics`, and the
    sensors.
 5. **Packaging:** the fetch script, csproj copy, release workflow and licence.
-6. **Validation** (section 8), then release 2.0.0.
+6. **Validation** (section 8), then release 1.5.0.
 
 ---
 
@@ -443,7 +439,7 @@ Ignore=explorer.exe,Discord.exe,steamwebhelper.exe
 | No official C# binding; offset bugs in the blob reads | Read only through the `dataOffset` / `dataSize` returned by registration; unit tests |
 | Anti-cheat titles untested (EAC, BattlEye, Vanguard, Ricochet, FACEIT) | Validation matrix; document results in the README |
 | Private ETW session name differs from the shared service's | Test both; make the session name configurable if needed |
-| Telemetry availability varies by vendor and driver (CPU temperature needs socwatch) | Driven by introspection; unavailable metrics stay `-` or are not registered |
+| Telemetry availability varies by vendor and driver | Driven by introspection; unavailable metrics stay `-` or are not registered |
 | InfoPanel not elevated, so ETW session creation fails | Detect it, set `status` to "Requires elevated InfoPanel", fall back to the shared service if present |
 | A larger zip (service plus deps, a few MB) | Acceptable; note it in the README |
 | Per-metric privilege needs are undocumented | Test whether any metric needs more than the service already has |
