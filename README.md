@@ -21,7 +21,7 @@ Both paths create the ETW session once at plugin startup. Providers are enabled 
 * **Frame metrics:** displayed FPS, frame time, 1% low, 0.1% low, average/min/max FPS.
 * **CPU/GPU timings:** CPU busy/wait, GPU busy/wait/time, GPU latency, display latency.
 * **Frame classification:** present mode, display mode, graphics API, sync interval, tearing, dropped frames, animation error.
-* **Frame generation:** exact labels when the Intel-PresentMon instrumentation provider reports them (Intel XeFG, AMD AFMF, AMD FSR FG, NVIDIA DLSS). Without provider instrumentation, the plugin compares displayed FPS against presented FPS and reports an estimated multiplier when they differ.
+* **Frame generation:** exact labels when the Intel-PresentMon instrumentation provider reports them (Intel XeFG, AMD AFMF, AMD FSR FG, NVIDIA DLSS). Without provider instrumentation, the plugin detects loaded FG runtimes (DLSS-G, FSR FG, XeFG) and compares displayed FPS against presented FPS to estimate an active multiplier.
 * **Per-swap-chain tracking:** a process can have multiple swap chains (browsers, overlays). The plugin keeps a buffer per chain and reports the primary one, avoiding inflated FPS and sub-millisecond outliers.
 * **Display information:** window title, resolution, refresh rate and GPU name.
 * **Background capture:** monitoring continues while the tracked game keeps running after an alt-tab, and stops when the process exits or a different fullscreen app takes over.

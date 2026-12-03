@@ -25,14 +25,14 @@ namespace InfoPanel.FPS.Services
             if (modules == null)
                 return null;
 
-            bool hasD3D12 = modules.Contains("d3d12.dll", StringComparer.OrdinalIgnoreCase);
-            bool hasD3D11 = modules.Contains("d3d11.dll", StringComparer.OrdinalIgnoreCase);
-            bool hasD3D10 = modules.Contains("d3d10.dll", StringComparer.OrdinalIgnoreCase)
-                            || modules.Contains("d3d10_1.dll", StringComparer.OrdinalIgnoreCase)
-                            || modules.Contains("d3d10core.dll", StringComparer.OrdinalIgnoreCase);
-            bool hasD3D9 = modules.Contains("d3d9.dll", StringComparer.OrdinalIgnoreCase);
-            bool hasVulkan = modules.Contains("vulkan-1.dll", StringComparer.OrdinalIgnoreCase);
-            bool hasOpenGl = modules.Contains("opengl32.dll", StringComparer.OrdinalIgnoreCase);
+            bool hasD3D12 = HasModule(modules, "d3d12.dll");
+            bool hasD3D11 = HasModule(modules, "d3d11.dll");
+            bool hasD3D10 = HasModule(modules, "d3d10.dll")
+                            || HasModule(modules, "d3d10_1.dll")
+                            || HasModule(modules, "d3d10core.dll");
+            bool hasD3D9 = HasModule(modules, "d3d9.dll");
+            bool hasVulkan = HasModule(modules, "vulkan-1.dll");
+            bool hasOpenGl = HasModule(modules, "opengl32.dll");
 
             // Some applications load both runtimes (browsers, tools). Do not guess
             // in that case; report the ambiguity instead.
@@ -57,21 +57,35 @@ namespace InfoPanel.FPS.Services
             if (modules == null)
                 return null;
 
-            if (modules.Contains("nvngx_dlssg.dll", StringComparer.OrdinalIgnoreCase))
-                return "NVIDIA DLSS";
+            int technologies = 0;
+            string? detected = null;
 
-            if (modules.Contains("amd_fidelityfx_framegeneration_dx12.dll", StringComparer.OrdinalIgnoreCase)
-                || modules.Contains("ffx_framegeneration_dx12.dll", StringComparer.OrdinalIgnoreCase))
-                return "AMD FSR FG";
+            if (HasModule(modules, "nvngx_dlssg.dll") || HasModule(modules, "sl.dlss_g.dll"))
+            {
+                technologies++;
+                detected = "NVIDIA DLSS";
+            }
 
-            if (modules.Contains("libxess_fg.dll", StringComparer.OrdinalIgnoreCase)
-                || modules.Contains("xess_fg.dll", StringComparer.OrdinalIgnoreCase))
-                return "Intel XeFG";
+            if (HasModule(modules, "amd_fidelityfx_framegeneration_dx12.dll")
+                || HasModule(modules, "ffx_framegeneration_dx12.dll"))
+            {
+                technologies++;
+                detected = "AMD FSR FG";
+            }
 
-            return null;
+            if (HasModule(modules, "libxess_fg.dll") || HasModule(modules, "xess_fg.dll"))
+            {
+                technologies++;
+                detected = "Intel XeFG";
+            }
+
+            return technologies > 1 ? "Multiple FG runtimes" : detected;
         }
 
-        private static HashSet<string>? GetModuleNames(uint processId)
+        private static bool HasModule(List<string> modules, string name)
+            => modules.Any(m => string.Equals(m, name, StringComparison.OrdinalIgnoreCase));
+
+        private static List<string>? GetModuleNames(uint processId)
         {
             if (processId == 0)
                 return null;
@@ -85,7 +99,7 @@ namespace InfoPanel.FPS.Services
 
             try
             {
-                var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                var names = new List<string>();
                 var entry = new MODULEENTRY32W
                 {
                     dwSize = (uint)Marshal.SizeOf<MODULEENTRY32W>()
