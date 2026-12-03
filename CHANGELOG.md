@@ -14,7 +14,7 @@
   - FPS over the last second, frame time, 1% low, 0.1% low, average/min/max FPS.
   - CPU busy/wait, GPU busy/wait/time, GPU latency, display latency, dropped frames and animation error.
   - Present mode, display mode, graphics API, sync interval, tearing and frame type.
-  - Frame generation labels from the Intel-PresentMon provider, including AMD FSR FG and NVIDIA DLSS. When the provider is absent, the frame-type sensor reports `Not available`; no config or module guessing is used.
+  - Frame generation labels from the Intel-PresentMon provider (Intel XeFG, AMD AFMF in PresentMon 2.6.0). When the provider is absent, the frame-type sensor reports `Not available`; no config or module guessing is used.
   - PresentMon displayed FPS is exposed separately from presented FPS.
   - GPU power/temperature/clock/memory and CPU utilization/clock via PresentMon's `ControlLib` providers (NVAPI/NVML/ADL/IGCL/WMI), running in the same native DLL.
   - Existing sensor ids preserved; added `0.1% low`, `avg-fps`, `min-fps`, `max-fps`, `sync interval`, `status` and the CPU/GPU timing sensors.

@@ -21,7 +21,7 @@ Both paths create the ETW session once at plugin startup. Providers are enabled 
 * **Frame metrics:** displayed FPS, frame time, 1% low, 0.1% low, average/min/max FPS.
 * **CPU/GPU timings:** CPU busy/wait, GPU busy/wait/time, GPU latency, display latency.
 * **Frame classification:** present mode, display mode, graphics API, sync interval, tearing, dropped frames, animation error.
-* **Frame generation:** reports PresentMon's frame-type metric (Intel XeFG, AMD AFMF, AMD FSR FG, NVIDIA DLSS) when the optional Intel-PresentMon instrumentation provider supplies it. Without that provider the frame type is reported as `Not available`; the plugin does not guess from configs or module names.
+* **Frame generation:** reports PresentMon 2.6.0's frame-type metric (Intel XeFG, AMD AFMF) when the Intel-PresentMon instrumentation provider supplies it. Without that provider the frame type is reported as `Not available`; the plugin does not guess from configs or module names. Newer frame types such as AMD FSR FG or NVIDIA DLSS require a newer PresentMon source.
 * **Displayed vs presented FPS:** PresentMon's displayed-rate metric is exposed separately from presented FPS. The plugin does not derive or invent a frame-generation count from the difference.
 * **Per-swap-chain tracking:** a process can have multiple swap chains (browsers, overlays). The plugin keeps a buffer per chain and reports the primary one, avoiding inflated FPS and sub-millisecond outliers.
 * **Display information:** window title, resolution, refresh rate and GPU name.
