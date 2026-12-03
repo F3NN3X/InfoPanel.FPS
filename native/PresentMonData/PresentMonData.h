@@ -181,6 +181,9 @@ extern "C" {
     IPM_API uint32_t ipm_frame_metrics_size(void);
     IPM_API uint32_t ipm_telemetry_size(void);
 
+    /* Which optional provider set was last enabled: full, core+extended or core. */
+    IPM_API const char* ipm_provider_mode(void);
+
 #ifdef __cplusplus
 }
 #endif

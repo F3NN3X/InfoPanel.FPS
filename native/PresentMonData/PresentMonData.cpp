@@ -69,6 +69,7 @@ namespace
     std::atomic<bool> g_running{ false };
     std::atomic<uint32_t> g_targetPid{ 0 };
     std::atomic<bool> g_trackFrameType{ true };
+    const char* g_providerMode = "not started";
 
     void SetError(const std::string& message)
     {
@@ -532,7 +533,11 @@ extern "C"
         }
 
         auto status = g_traceSession->StartProviders();
-        if (status != ERROR_SUCCESS)
+        if (status == ERROR_SUCCESS)
+        {
+            g_providerMode = "full";
+        }
+        else
         {
             // The Intel-PresentMon / NVIDIA PCL providers are optional. Retry with only
             // the system providers so frame analysis still works on machines without them.
@@ -546,6 +551,8 @@ extern "C"
             }
 
             status = g_traceSession->StartProviders();
+            if (status == ERROR_SUCCESS)
+                g_providerMode = "core+extended";
         }
 
         if (status != ERROR_SUCCESS)
@@ -563,10 +570,13 @@ extern "C"
             }
 
             status = g_traceSession->StartProviders();
+            if (status == ERROR_SUCCESS)
+                g_providerMode = "core";
         }
 
         if (status != ERROR_SUCCESS)
         {
+            g_providerMode = "failed";
             SetError("failed to enable PresentMon providers: " + std::to_string(status));
             g_targetPid.store(0);
             return static_cast<int>(status);
@@ -711,6 +721,11 @@ extern "C"
     uint32_t ipm_telemetry_size(void)
     {
         return static_cast<uint32_t>(sizeof(ipm_telemetry));
+    }
+
+    const char* ipm_provider_mode(void)
+    {
+        return g_providerMode;
     }
 }
 

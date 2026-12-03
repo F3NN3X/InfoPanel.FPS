@@ -161,7 +161,7 @@ namespace InfoPanel.FPS.Services
             }
 
             Console.WriteLine($"NativePresentMonMetricsService: monitoring PID {processId}");
-            PluginDebugLog.Write($"Native monitoring: pid={processId}, status={_status}");
+            PluginDebugLog.Write($"Native monitoring: pid={processId}, providers={native.ProviderMode()}, status={_status}");
             ConfigureCsvLog();
             await Task.CompletedTask;
         }

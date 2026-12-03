@@ -163,6 +163,9 @@ namespace InfoPanel.FPS.Native
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
         private delegate uint IpmStructSize();
 
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        private delegate IntPtr IpmProviderMode();
+
         private IntPtr _module;
         private readonly IpmSetFrameTypeEnabled _setFrameTypeEnabled;
         private readonly IpmInitialize _initialize;
@@ -174,6 +177,7 @@ namespace InfoPanel.FPS.Native
         private readonly IpmPollTelemetry _pollTelemetry;
         private readonly IpmStructSize _frameMetricsSize;
         private readonly IpmStructSize _telemetrySize;
+        private readonly IpmProviderMode _providerMode;
 
         public PresentMonDataNative(string dllPath)
         {
@@ -191,6 +195,7 @@ namespace InfoPanel.FPS.Native
             _pollTelemetry = Bind<IpmPollTelemetry>("ipm_poll_telemetry");
             _frameMetricsSize = Bind<IpmStructSize>("ipm_frame_metrics_size");
             _telemetrySize = Bind<IpmStructSize>("ipm_telemetry_size");
+            _providerMode = Bind<IpmProviderMode>("ipm_provider_mode");
 
             VerifyStructSize("ipm_frame_metrics", _frameMetricsSize(), (uint)Marshal.SizeOf<IpmFrameMetrics>());
             VerifyStructSize("ipm_telemetry", _telemetrySize(), (uint)Marshal.SizeOf<IpmTelemetry>());
@@ -217,6 +222,18 @@ namespace InfoPanel.FPS.Native
         public int Poll(IpmFrameMetrics[] frames, uint maxFrames, out uint count) => _poll(frames, maxFrames, out count);
         public int PollTelemetry(out IpmTelemetry telemetry) => _pollTelemetry(out telemetry);
         public void Shutdown() => _shutdown();
+
+        public string ProviderMode()
+        {
+            try
+            {
+                return Marshal.PtrToStringAnsi(_providerMode()) ?? string.Empty;
+            }
+            catch
+            {
+                return string.Empty;
+            }
+        }
 
         public string LastError()
         {
