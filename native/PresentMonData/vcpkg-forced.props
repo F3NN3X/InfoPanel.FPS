@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <!--
+    Forced into every C++ project in the build via
+    /p:ForceImportBeforeCppTargets=<this file>. The wrapper project and its
+    PresentMon project references compile against headers installed by
+    scripts/build-native.ps1, and the PresentMon projects reset their own vcpkg
+    properties, so the include/lib paths are applied here after their project
+    defaults instead of relying on vcpkg's manifest integration.
+  -->
+  <PropertyGroup>
+    <PresentMonVcpkgInstalledDir>$(PresentMonSourceDir)\vcpkg_installed\x64-windows-static</PresentMonVcpkgInstalledDir>
+  </PropertyGroup>
+
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <AdditionalIncludeDirectories>$(PresentMonVcpkgInstalledDir)\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <!--
+        cereal 1.3.2 bundles rapidjson 1.1.0, which trips C5054 (enum mixing)
+        on recent MSVC. PresentMon builds the vendored projects with warnings as
+        errors, so suppress that third-party warning rather than the whole WX.
+      -->
+      <AdditionalOptions>/wd5054 %(AdditionalOptions)</AdditionalOptions>
+    </ClCompile>
+    <ResourceCompile>
+      <AdditionalIncludeDirectories>$(PresentMonVcpkgInstalledDir)\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ResourceCompile>
+    <Link>
+      <AdditionalLibraryDirectories>$(PresentMonVcpkgInstalledDir)\lib;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+    </Link>
+    <Lib>
+      <AdditionalLibraryDirectories>$(PresentMonVcpkgInstalledDir)\lib;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+    </Lib>
+  </ItemDefinitionGroup>
+</Project>

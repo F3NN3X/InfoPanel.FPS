@@ -142,40 +142,37 @@ function Install-VcpkgDependencies {
 }
 
 Install-VcpkgDependencies $sourceDir (Join-Path $sourceDir "vcpkg_installed")
-Install-VcpkgDependencies (Join-Path $sourceDir "IntelPresentMon\CommonUtilities") (Join-Path $sourceDir "IntelPresentMon\CommonUtilities\vcpkg_installed")
 
 Write-Host "PresentMon source: $sourceDir"
 Write-Host "vcpkg: $vcpkgDir"
 Write-Host "MSBuild: $msbuild"
 
 # The PresentMon projects resolve boost/cereal/concurrentqueue/CLI11 through
-# vcpkg_installed. Put those trees on the compiler/linker search path as well,
-# because the child projects can reset their vcpkg include properties.
-$vcpkgIncludes = @(
-    (Join-Path $sourceDir "vcpkg_installed\x64-windows-static\include"),
-    (Join-Path $sourceDir "IntelPresentMon\CommonUtilities\vcpkg_installed\x64-windows-static\include")
-) | Where-Object { Test-Path $_ }
-
-$vcpkgLibs = @(
-    (Join-Path $sourceDir "vcpkg_installed\x64-windows-static\lib"),
-    (Join-Path $sourceDir "IntelPresentMon\CommonUtilities\vcpkg_installed\x64-windows-static\lib")
-) | Where-Object { Test-Path $_ }
-
-if ($vcpkgIncludes.Count -gt 0) {
-    $env:INCLUDE = (($vcpkgIncludes -join ';') + ';' + $env:INCLUDE).TrimEnd(';')
+# vcpkg_installed, and some of them reset their own vcpkg include properties.
+# Force the installed include/lib trees into every project in the build instead
+# of relying on vcpkg's manifest integration, which only sees its own layout.
+$vcpkgInstalledDir = Join-Path $sourceDir "vcpkg_installed\x64-windows-static"
+if (-not (Test-Path (Join-Path $vcpkgInstalledDir "include"))) {
+    throw "vcpkg headers were not installed to $vcpkgInstalledDir\include."
 }
 
-if ($vcpkgLibs.Count -gt 0) {
-    $env:LIB = (($vcpkgLibs -join ';') + ';' + $env:LIB).TrimEnd(';')
-}
+$forcedProps = Join-Path $repoRoot "native\PresentMonData\vcpkg-forced.props"
 
-& $msbuild (Join-Path $repoRoot "native\PresentMonData\PresentMonData.vcxproj") `
-    /p:Configuration=$Configuration `
-    /p:Platform=x64 `
-    /p:PresentMonSourceDir="$sourceDir" `
-    /p:SolutionDir="$sourceDir\" `
-    /p:VcpkgRoot="$vcpkgDir\" `
-    /m /v:m
+$msbuildArgs = @(
+    (Join-Path $repoRoot "native\PresentMonData\PresentMonData.vcxproj"),
+    "/p:Configuration=$Configuration",
+    "/p:Platform=x64",
+    "/p:PresentMonSourceDir=$sourceDir",
+    "/p:SolutionDir=$sourceDir\",
+    "/p:VcpkgRoot=$vcpkgDir\",
+    "/p:VcpkgEnableManifest=false",
+    "/p:VcpkgEnableClassic=false",
+    "/p:ForceImportBeforeCppTargets=$forcedProps",
+    "/m",
+    "/v:m"
+)
+
+& $msbuild @msbuildArgs
 
 if ($LASTEXITCODE -ne 0) {
     throw "Native PresentData build failed with exit code $LASTEXITCODE."

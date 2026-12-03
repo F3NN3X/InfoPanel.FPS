@@ -41,14 +41,11 @@
   <Import Project="$(PresentMonSourceDir)\vcpkg.props" Condition="Exists('$(PresentMonSourceDir)\vcpkg.props')" />
   <PropertyGroup>
     <!--
-      Build the wrapper and its PresentMon project references from the vcpkg
-      include trees populated by scripts/build-native.ps1. Disabling manifest
-      integration avoids a second install during MSBuild, and setting the vcpkg
-      include property explicitly makes it available to CommonUtilities, which
-      compiles against boost/cereal/concurrentqueue/CLI11.
+      scripts/build-native.ps1 installs the vcpkg dependencies and forces the
+      include/lib trees into every project via vcpkg-forced.props. Manifest
+      integration stays off so MSBuild does not try to install them again.
     -->
     <VcpkgEnableManifest>false</VcpkgEnableManifest>
-    <vcInstalledIncludeDirectory>$(PresentMonSourceDir)\vcpkg_installed\x64-windows-static\include;$(PresentMonSourceDir)\IntelPresentMon\CommonUtilities\vcpkg_installed\x64-windows-static\include</vcInstalledIncludeDirectory>
   </PropertyGroup>
 
   <ImportGroup Label="ExtensionSettings" />
