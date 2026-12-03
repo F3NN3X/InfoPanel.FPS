@@ -16,6 +16,7 @@
   - Present mode, display mode, graphics API, sync interval, tearing and frame type.
   - Frame generation labels from the Intel-PresentMon provider, including AMD FSR FG and NVIDIA DLSS, plus a displayed-vs-presented FPS estimate when the provider is absent.
   - Reads Unreal `GameUserSettings.ini` and No Man's Sky `TKGRAPHICSSETTINGS.MXML` to report the selected frame-generation mode and multiplier (for example `NVIDIA DLSS 2x`).
+  - Added `upscaler` mode/quality reporting and `generated fps` (displayed minus presented).
   - GPU power/temperature/clock/memory and CPU utilization/clock via PresentMon's `ControlLib` providers (NVAPI/NVML/ADL/IGCL/WMI), running in the same native DLL.
   - Existing sensor ids preserved; added `0.1% low`, `avg-fps`, `min-fps`, `max-fps`, `sync interval`, `status` and the CPU/GPU timing sensors.
 

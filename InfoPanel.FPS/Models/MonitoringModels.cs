@@ -42,6 +42,11 @@ namespace InfoPanel.FPS.Models
         public float DisplayedFps { get; set; }
 
         /// <summary>
+        /// Estimated generated frames per second (displayed minus presented).
+        /// </summary>
+        public float GeneratedFps { get; set; }
+
+        /// <summary>
         /// Average FPS since monitoring started.
         /// </summary>
         public float AverageFps { get; set; }
@@ -145,6 +150,11 @@ namespace InfoPanel.FPS.Models
         /// Graphics runtime reported by PresentMon (DXGI, D3D9, ...).
         /// </summary>
         public string GraphicsApi { get; set; } = "-";
+
+        /// <summary>
+        /// Upscaling technology and quality, for example "NVIDIA DLSS (Quality)".
+        /// </summary>
+        public string Upscaler { get; set; } = "-";
 
         /// <summary>
         /// Present mode reported by PresentMon.

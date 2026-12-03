@@ -26,8 +26,11 @@ namespace InfoPanel.FPS.Services
         private Task? _pollTask;
         private uint _currentPid;
         private string? _graphicsApiDetail;
+        private string? _upscalerTechnology;
+        private string? _upscalerConfigLabel;
         private string? _frameGenerationTechnology;
         private string? _frameGenerationConfigLabel;
+        private string? _trackedExecutablePath;
         private long _lastFrameGenerationScan;
         private string _status = "Not started";
         private bool _initialized;
@@ -114,29 +117,47 @@ namespace InfoPanel.FPS.Services
 
             StopMonitoring();
 
-            var rc = _native!.StartTracking(processId);
+            var native = _native;
+            if (native == null || !_initialized)
+                return;
+
+            var rc = native.StartTracking(processId);
             if (rc != 0)
             {
                 lock (_gate)
                 {
-                    _status = $"PresentMon start tracking failed ({rc}): {_native.LastError()}";
+                    _status = $"PresentMon start tracking failed ({rc}): {native.LastError()}";
                 }
                 Console.WriteLine($"NativePresentMonMetricsService: {_status}");
                 return;
             }
 
-            // PresentMon only reports DXGI vs D3D9. Inspect the loaded modules once per
-            // capture to distinguish D3D11/D3D12/Vulkan/OpenGL where the process allows it.
-            var graphicsApiDetail = GraphicsApiDetector.Detect(processId);
-            var frameGenerationTechnology = GraphicsApiDetector.DetectFrameGeneration(processId);
-            var frameGenerationConfigLabel = FrameGenerationConfigDetector.Detect(processId);
+            // One module snapshot for API, upscaler and FG runtime detection. This keeps
+            // process access to a single point, matching the pre-frame-generation build.
+            GraphicsApiDetector.ProcessInsights insights = default;
+            string? frameGenerationConfigLabel = null;
+            string? upscalerConfigLabel = null;
+            try
+            {
+                insights = GraphicsApiDetector.DetectAll(processId);
+                frameGenerationConfigLabel = FrameGenerationConfigDetector.DetectFromExecutablePath(insights.ExecutablePath);
+                upscalerConfigLabel = FrameGenerationConfigDetector.DetectUpscalerFromExecutablePath(insights.ExecutablePath);
+            }
+            catch (Exception ex)
+            {
+                // Detection is optional; never let it prevent frame capture.
+                Console.WriteLine($"NativePresentMonMetricsService: detection failed for PID {processId}: {ex}");
+            }
 
             lock (_gate)
             {
                 _currentPid = processId;
-                _graphicsApiDetail = graphicsApiDetail;
-                _frameGenerationTechnology = frameGenerationTechnology;
+                _graphicsApiDetail = insights.GraphicsApi;
+                _upscalerTechnology = insights.Upscaler;
+                _upscalerConfigLabel = upscalerConfigLabel;
+                _frameGenerationTechnology = insights.FrameGeneration;
                 _frameGenerationConfigLabel = frameGenerationConfigLabel;
+                _trackedExecutablePath = insights.ExecutablePath;
                 _lastFrameGenerationScan = Environment.TickCount64;
                 _aggregator.Reset();
                 ResetSessionStats();
@@ -186,8 +207,11 @@ namespace InfoPanel.FPS.Services
                 }
 
                 _graphicsApiDetail = null;
+                _upscalerTechnology = null;
+                _upscalerConfigLabel = null;
                 _frameGenerationTechnology = null;
                 _frameGenerationConfigLabel = null;
+                _trackedExecutablePath = null;
                 _lastFrameGenerationScan = 0;
                 _aggregator.Reset();
                 ResetSessionStats();
@@ -213,8 +237,12 @@ namespace InfoPanel.FPS.Services
             {
                 try
                 {
+                    var native = _native;
+                    if (native == null)
+                        break;
+
                     var count = 0u;
-                    var rc = _native!.Poll(_pollBuffer, (uint)_pollBuffer.Length, out count);
+                    var rc = native.Poll(_pollBuffer, (uint)_pollBuffer.Length, out count);
                     if (rc == 0 && count > 0)
                     {
                         for (int i = 0; i < count; i++)
@@ -224,30 +252,32 @@ namespace InfoPanel.FPS.Services
                     long now = Environment.TickCount64;
                     if (now - _lastFrameGenerationScan >= 5000)
                     {
-                        uint pid;
+                        string? exePath;
                         lock (_gate)
                         {
-                            pid = _currentPid;
+                            exePath = _trackedExecutablePath;
                         }
 
-                        if (pid != 0)
+                        // Re-read only the game's settings file. Do not probe the game
+                        // process again; some anti-cheat titles block repeated module scans.
+                        if (!string.IsNullOrWhiteSpace(exePath))
                         {
-                            var technology = GraphicsApiDetector.DetectFrameGeneration(pid);
-                            var configLabel = FrameGenerationConfigDetector.Detect(pid);
+                            var configLabel = FrameGenerationConfigDetector.DetectFromExecutablePath(exePath);
+                            var upscalerConfig = FrameGenerationConfigDetector.DetectUpscalerFromExecutablePath(exePath);
                             lock (_gate)
                             {
-                                if (_currentPid == pid)
+                                if (!string.IsNullOrEmpty(_trackedExecutablePath))
                                 {
-                                    if (!string.Equals(_frameGenerationTechnology, technology, StringComparison.Ordinal))
-                                    {
-                                        _frameGenerationTechnology = technology;
-                                        Console.WriteLine($"NativePresentMonMetricsService: frame generation runtime = {technology ?? "none"}");
-                                    }
-
                                     if (!string.Equals(_frameGenerationConfigLabel, configLabel, StringComparison.Ordinal))
                                     {
                                         _frameGenerationConfigLabel = configLabel;
                                         Console.WriteLine($"NativePresentMonMetricsService: frame generation config = {configLabel ?? "none"}");
+                                    }
+
+                                    if (!string.Equals(_upscalerConfigLabel, upscalerConfig, StringComparison.Ordinal))
+                                    {
+                                        _upscalerConfigLabel = upscalerConfig;
+                                        Console.WriteLine($"NativePresentMonMetricsService: upscaler config = {upscalerConfig ?? "none"}");
                                     }
                                 }
                             }
@@ -258,7 +288,7 @@ namespace InfoPanel.FPS.Services
 
                     if (now - lastPublish >= PublishIntervalMs)
                     {
-                        _native!.PollTelemetry(out _telemetry);
+                        native.PollTelemetry(out _telemetry);
                         Publish();
                         lastPublish = now;
                     }
@@ -302,6 +332,7 @@ namespace InfoPanel.FPS.Services
                 PresentedFps = (float)snapshot.Fps,
                 ApplicationFps = (float)snapshot.Fps,
                 DisplayedFps = (float)snapshot.DisplayedFps,
+                GeneratedFps = (float)Math.Max(0, snapshot.DisplayedFps - snapshot.Fps),
                 AverageFps = _sessionFpsCount > 0 ? (float)(_sessionFpsSum / _sessionFpsCount) : 0,
                 MinFps = _sessionFpsMin,
                 MaxFps = _sessionFpsMax,
@@ -325,6 +356,7 @@ namespace InfoPanel.FPS.Services
                 DisplayMode = DeriveDisplayMode(snapshot.PresentMode),
                 FrameGeneration = TranslateFrameGeneration(snapshot, _frameGenerationTechnology, _frameGenerationConfigLabel),
                 GraphicsApi = DescribeGraphicsApi(snapshot.Runtime, _graphicsApiDetail),
+                Upscaler = DescribeUpscaler(_upscalerConfigLabel, _upscalerTechnology),
                 Status = _status,
                 FrameTimeCount = snapshot.FrameTimeCount,
             };
@@ -370,6 +402,17 @@ namespace InfoPanel.FPS.Services
             4 or 5 or 6 => "Borderless",
             _ => "-",
         };
+
+        private static string DescribeUpscaler(string? configLabel, string? detectedTechnology)
+        {
+            if (!string.IsNullOrWhiteSpace(configLabel))
+                return configLabel;
+
+            if (!string.IsNullOrWhiteSpace(detectedTechnology))
+                return $"{detectedTechnology} (loaded)";
+
+            return "Not detected";
+        }
 
         private static string DescribeGraphicsApi(int runtime, string? detail)
         {

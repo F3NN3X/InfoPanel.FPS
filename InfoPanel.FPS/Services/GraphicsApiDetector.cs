@@ -3,8 +3,8 @@ using System.Runtime.InteropServices;
 namespace InfoPanel.FPS.Services
 {
     /// <summary>
-    /// Infers the rendering API and frame-generation technology from the modules loaded
-    /// by the game process. Uses a Toolhelp module snapshot instead of reading process
+    /// Infers rendering API, upscaler and frame-generation technology from the modules
+    /// loaded by the game process. Uses a single Toolhelp snapshot and never reads process
     /// memory, which keeps the plugin's anti-cheat profile closer to a normal overlay.
     /// </summary>
     public static class GraphicsApiDetector
@@ -15,16 +15,37 @@ namespace InfoPanel.FPS.Services
         private const int MAX_PATH = 260;
         private static readonly IntPtr InvalidHandleValue = new(-1);
 
-        /// <summary>
-        /// Returns a friendly API name such as "DirectX 12" or null when the modules
-        /// cannot be inspected (for example, a protected anti-cheat process).
-        /// </summary>
-        public static string? Detect(uint processId)
-        {
-            var modules = GetModuleNames(processId);
-            if (modules == null)
-                return null;
+        public readonly record struct ProcessInsights(
+            string? GraphicsApi,
+            string? Upscaler,
+            string? FrameGeneration,
+            string? ExecutablePath);
 
+        /// <summary>
+        /// Takes one module snapshot and returns all inferred rendering information.
+        /// </summary>
+        public static ProcessInsights DetectAll(uint processId)
+        {
+            var snapshot = GetModuleSnapshot(processId);
+            if (snapshot == null)
+                return default;
+
+            var modules = snapshot.Value.Modules;
+            return new ProcessInsights(
+                DetectGraphicsApi(modules),
+                DetectUpscaler(modules),
+                DetectFrameGeneration(modules),
+                snapshot.Value.ExecutablePath);
+        }
+
+        public static string? Detect(uint processId)
+            => DetectAll(processId).GraphicsApi;
+
+        public static string? DetectFrameGeneration(uint processId)
+            => DetectAll(processId).FrameGeneration;
+
+        private static string? DetectGraphicsApi(List<string> modules)
+        {
             bool hasD3D12 = HasModule(modules, "d3d12.dll");
             bool hasD3D11 = HasModule(modules, "d3d11.dll");
             bool hasD3D10 = HasModule(modules, "d3d10.dll")
@@ -46,17 +67,39 @@ namespace InfoPanel.FPS.Services
             return null;
         }
 
-        /// <summary>
-        /// Returns the frame-generation technology whose runtime is loaded by the game,
-        /// or null when none is detected. This reports availability, not proof that the
-        /// feature is currently enabled.
-        /// </summary>
-        public static string? DetectFrameGeneration(uint processId)
+        private static string? DetectUpscaler(List<string> modules)
         {
-            var modules = GetModuleNames(processId);
-            if (modules == null)
-                return null;
+            int technologies = 0;
+            string? detected = null;
 
+            if (HasModule(modules, "nvngx_dlss.dll"))
+            {
+                technologies++;
+                detected = "NVIDIA DLSS";
+            }
+
+            if (HasModule(modules, "amd_fidelityfx_upscaler_dx12.dll")
+                || HasModule(modules, "amd_fidelityfx_fsr3_dx12.dll")
+                || HasModule(modules, "ffx_fsr2_dx12.dll")
+                || HasModule(modules, "ffx_fsr3_dx12.dll"))
+            {
+                technologies++;
+                detected = "AMD FSR";
+            }
+
+            if (HasModule(modules, "libxess.dll")
+                || HasModule(modules, "libxess_dx11.dll")
+                || HasModule(modules, "libxess_dx12.dll"))
+            {
+                technologies++;
+                detected = "Intel XeSS";
+            }
+
+            return technologies > 1 ? "Multiple upscalers" : detected;
+        }
+
+        private static string? DetectFrameGeneration(List<string> modules)
+        {
             int technologies = 0;
             string? detected = null;
 
@@ -85,7 +128,7 @@ namespace InfoPanel.FPS.Services
         private static bool HasModule(List<string> modules, string name)
             => modules.Any(m => string.Equals(m, name, StringComparison.OrdinalIgnoreCase));
 
-        private static List<string>? GetModuleNames(uint processId)
+        private static ModuleSnapshot? GetModuleSnapshot(uint processId)
         {
             if (processId == 0)
                 return null;
@@ -99,7 +142,8 @@ namespace InfoPanel.FPS.Services
 
             try
             {
-                var names = new List<string>();
+                var modules = new List<string>();
+                string? executablePath = null;
                 var entry = new MODULEENTRY32W
                 {
                     dwSize = (uint)Marshal.SizeOf<MODULEENTRY32W>()
@@ -109,12 +153,14 @@ namespace InfoPanel.FPS.Services
                 {
                     do
                     {
-                        names.Add(entry.szModule);
+                        modules.Add(entry.szModule);
+                        if (string.IsNullOrEmpty(executablePath) && !string.IsNullOrWhiteSpace(entry.szExePath))
+                            executablePath = entry.szExePath;
                     }
                     while (Module32NextW(snapshot, ref entry));
                 }
 
-                return names;
+                return new ModuleSnapshot(modules, executablePath);
             }
             catch (Exception ex)
             {
@@ -126,6 +172,8 @@ namespace InfoPanel.FPS.Services
                 CloseHandle(snapshot);
             }
         }
+
+        private readonly record struct ModuleSnapshot(List<string> Modules, string? ExecutablePath);
 
         [DllImport("kernel32.dll", SetLastError = true)]
         private static extern IntPtr CreateToolhelp32Snapshot(uint dwFlags, uint th32ProcessID);

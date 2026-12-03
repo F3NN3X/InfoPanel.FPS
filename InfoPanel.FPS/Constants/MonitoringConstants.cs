@@ -70,6 +70,7 @@ namespace InfoPanel.FPS.Constants
         public const string MaxFpsSensorId = "max-fps";
         public const string PresentedFpsSensorId = "presented fps";
         public const string DisplayedFpsSensorId = "displayed fps";
+        public const string GeneratedFpsSensorId = "generated fps";
         public const string ApplicationFpsSensorId = "application fps";
         public const string GpuBusySensorId = "gpu busy";
         public const string GpuWaitSensorId = "gpu wait";
@@ -83,6 +84,7 @@ namespace InfoPanel.FPS.Constants
         public const string TearingSensorId = "tearing";
         public const string DroppedFramesSensorId = "dropped frames";
         public const string GraphicsApiSensorId = "graphics-api";
+        public const string UpscalerSensorId = "upscaler";
         public const string PresentModeSensorId = "present mode";
         public const string DisplayModeSensorId = "display-mode";
         public const string FrameGenerationSensorId = "frame generation";
@@ -106,6 +108,7 @@ namespace InfoPanel.FPS.Constants
         public const string MaxFpsSensorDisplayName = "Maximum FPS";
         public const string PresentedFpsSensorDisplayName = "Presented FPS";
         public const string DisplayedFpsSensorDisplayName = "Displayed FPS";
+        public const string GeneratedFpsSensorDisplayName = "Generated FPS";
         public const string ApplicationFpsSensorDisplayName = "Application FPS";
         public const string GpuBusySensorDisplayName = "GPU Busy";
         public const string GpuWaitSensorDisplayName = "GPU Wait";
@@ -119,6 +122,7 @@ namespace InfoPanel.FPS.Constants
         public const string TearingSensorDisplayName = "Allows Tearing";
         public const string DroppedFramesSensorDisplayName = "Dropped Frames";
         public const string GraphicsApiSensorDisplayName = "Graphics API";
+        public const string UpscalerSensorDisplayName = "Upscaler";
         public const string PresentModeSensorDisplayName = "Present Mode";
         public const string DisplayModeSensorDisplayName = "Display Mode";
         public const string FrameGenerationSensorDisplayName = "Frame Generation";

@@ -78,6 +78,142 @@ namespace InfoPanel.FPS.Services
             }
         }
 
+        /// <summary>
+        /// Reads the selected upscaling technology and quality from the game's settings.
+        /// </summary>
+        public static string? DetectUpscalerFromExecutablePath(string? exePath)
+        {
+            try
+            {
+                if (string.IsNullOrWhiteSpace(exePath))
+                    return null;
+
+                string? configPath = FindConfigPath(exePath);
+                if (configPath == null || !File.Exists(configPath))
+                    return null;
+
+                var values = ReadSettings(configPath);
+                string? method = null;
+                if (values.TryGetValue("ResolutionScalingMethod", out string? scalingMethod))
+                    method = scalingMethod;
+                else if (values.TryGetValue("AntiAliasingMethod", out string? antiAliasingMethod))
+                    method = antiAliasingMethod;
+                else if (values.TryGetValue("AntiAliasing", out string? antiAliasing))
+                    method = antiAliasing;
+
+                string? technology = MapUpscalerMethod(method);
+                if (technology == "Off")
+                    return "Off";
+
+                if (technology == null)
+                    technology = InferUpscaler(values);
+
+                if (technology == null)
+                    return null;
+
+                string? quality = string.Equals(method, "DLAA", StringComparison.OrdinalIgnoreCase)
+                    ? "DLAA"
+                    : FindQuality(values, technology);
+                return string.IsNullOrWhiteSpace(quality)
+                    ? technology
+                    : $"{technology} ({quality})";
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"FrameGenerationConfigDetector: upscaler {exePath} failed: {ex.Message}");
+                return null;
+            }
+        }
+
+        private static string? MapUpscalerMethod(string? value)
+        {
+            if (string.IsNullOrWhiteSpace(value))
+                return null;
+
+            string normalized = value.Trim();
+            if (normalized.Contains("DLSS", StringComparison.OrdinalIgnoreCase)
+                || normalized.Equals("DLAA", StringComparison.OrdinalIgnoreCase))
+                return "NVIDIA DLSS";
+            if (normalized.Contains("FSR", StringComparison.OrdinalIgnoreCase))
+                return "AMD FSR";
+            if (normalized.Contains("XESS", StringComparison.OrdinalIgnoreCase))
+                return "Intel XeSS";
+            if (normalized.Equals("TSR", StringComparison.OrdinalIgnoreCase))
+                return "TSR";
+            if (normalized.Equals("None", StringComparison.OrdinalIgnoreCase)
+                || normalized.Equals("Off", StringComparison.OrdinalIgnoreCase)
+                || normalized.Equals("Disabled", StringComparison.OrdinalIgnoreCase)
+                || normalized.Equals("TAA", StringComparison.OrdinalIgnoreCase))
+                return "Off";
+
+            return null;
+        }
+
+        private static string? InferUpscaler(Dictionary<string, string> values)
+        {
+            int technologies = 0;
+            string? detected = null;
+
+            if (HasUpscalerQuality(values, "DLSS"))
+            {
+                technologies++;
+                detected = "NVIDIA DLSS";
+            }
+
+            if (HasUpscalerQuality(values, "FSR"))
+            {
+                technologies++;
+                detected = "AMD FSR";
+            }
+
+            if (HasUpscalerQuality(values, "XESS") || HasUpscalerQuality(values, "XeSS"))
+            {
+                technologies++;
+                detected = "Intel XeSS";
+            }
+
+            return technologies > 1 ? "Multiple upscalers" : detected;
+        }
+
+        private static bool HasUpscalerQuality(Dictionary<string, string> values, string technology)
+        {
+            foreach (var pair in values)
+            {
+                if (IsFrameGenerationKey(pair.Key))
+                    continue;
+
+                if (pair.Key.Contains(technology, StringComparison.OrdinalIgnoreCase)
+                    && (pair.Key.Contains("Mode", StringComparison.OrdinalIgnoreCase)
+                        || pair.Key.Contains("Quality", StringComparison.OrdinalIgnoreCase)
+                        || pair.Key.Contains("Super", StringComparison.OrdinalIgnoreCase))
+                    && !IsOff(pair.Value))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static string? FindQuality(Dictionary<string, string> values, string technology)
+        {
+            string[] keys = technology switch
+            {
+                "NVIDIA DLSS" => new[] { "DLSSMode", "DLSSQuality", "DLSSSuperResolution", "DLSSSRPreset", "DLSSQualityMode" },
+                "AMD FSR" => new[] { "FSRMode", "FSRQuality", "FSRSuperResolution", "FSR3Mode" },
+                "Intel XeSS" => new[] { "XeSSMode", "XeSSQuality", "XeSSSuperSampling" },
+                _ => Array.Empty<string>(),
+            };
+
+            foreach (string key in keys)
+            {
+                if (values.TryGetValue(key, out string? value) && !IsOff(value))
+                    return value;
+            }
+
+            return null;
+        }
+
         private static Dictionary<string, string> ReadSettings(string path)
         {
             // No Man's Sky and some other titles use an XML settings file in the game dir.
