@@ -54,7 +54,6 @@ function Get-PresentMonSource {
         Remove-Item $sourceCache -Recurse -Force
     }
 
-    New-Item -ItemType Directory -Force -Path $sourceCache | Out-Null
     $zip = Join-Path $cacheRoot "PresentMon-$PresentMonVersion.zip"
     if (-not (Test-Path $zip) -or $Force) {
         $url = "https://github.com/GameTechDev/PresentMon/archive/refs/tags/v$PresentMonVersion.zip"
@@ -95,11 +94,11 @@ function Get-VcpkgRoot {
     New-Item -ItemType Directory -Force -Path $vcpkgCache | Out-Null
     Push-Location $vcpkgCache
     try {
-        git init -q
-        git remote add origin https://github.com/microsoft/vcpkg.git
-        git fetch --depth 1 origin $VcpkgBaseline
-        git checkout -q FETCH_HEAD
-        & .\bootstrap-vcpkg.bat -disableMetrics
+        git init -q | Out-Host
+        git remote add origin https://github.com/microsoft/vcpkg.git | Out-Host
+        git fetch --depth 1 origin $VcpkgBaseline 2>&1 | Out-Host
+        git checkout -q FETCH_HEAD | Out-Host
+        & .\bootstrap-vcpkg.bat -disableMetrics 2>&1 | Out-Host
         if ($LASTEXITCODE -ne 0) {
             throw "vcpkg bootstrap failed with exit code $LASTEXITCODE."
         }
