@@ -58,6 +58,9 @@ extern "C" {
         int32_t is_dropped;
     } ipm_frame_metrics;
 
+    /* Enables or disables the Intel-PresentMon frame-type provider before tracking. */
+    IPM_API int ipm_set_frame_type_enabled(int enabled);
+
     /* Returns 0 on success. The session is created here and kept alive. */
     IPM_API int ipm_initialize(const wchar_t* session_name);
 

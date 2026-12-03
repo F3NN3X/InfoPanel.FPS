@@ -64,6 +64,7 @@ The plugin works with InfoPanel's stock plugin loader. The main assembly does no
 | `OnlyFullscreen` | `true` | Only capture fullscreen windows. Set to `false` to also capture regular foreground windows. |
 | `KeepCapturingInBackground` | `true` | Keep showing data after the game is alt-tabbed but still running. Set to `false` to stop as soon as it loses focus. |
 | `KeepTrackedAppWhileRunning` | `true` | Keep the tracked game when another fullscreen app comes to the foreground, as long as the game process is alive. Set to `false` to switch to the new foreground app. |
+| `EnableFrameTypeProvider` | `false` | Enable the optional Intel-PresentMon provider for exact frame-generation labels. Leave off for anti-cheat games that block the provider; the displayed-vs-presented estimate still runs. |
 | `NoCaptureText` | `Nothing to capture` | Text shown by the `windowtitle` sensor when no game is being captured. Leave empty for a blank title. |
 
 ## Sensors

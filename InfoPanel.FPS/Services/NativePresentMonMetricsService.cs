@@ -26,6 +26,7 @@ namespace InfoPanel.FPS.Services
         private Task? _pollTask;
         private uint _currentPid;
         private string? _graphicsApiDetail;
+        private string? _frameGenerationTechnology;
         private string _status = "Not started";
         private bool _initialized;
         private PerformanceMetrics? _latest;
@@ -39,6 +40,12 @@ namespace InfoPanel.FPS.Services
         private float _sessionFpsMax;
 
         public event Action<PerformanceMetrics>? MetricsUpdated;
+
+        /// <summary>
+        /// Enables the optional Intel-PresentMon frame-type provider. Disabled by default
+        /// because some anti-cheat titles block that provider.
+        /// </summary>
+        public bool EnableFrameTypeProvider { get; set; }
 
         public bool IsMonitoring { get; private set; }
         public bool IsAvailable => _native != null && _initialized;
@@ -68,6 +75,8 @@ namespace InfoPanel.FPS.Services
             try
             {
                 _native = new PresentMonDataNative(_dllPath);
+                _native.SetFrameTypeEnabled(EnableFrameTypeProvider);
+                Console.WriteLine($"NativePresentMonMetricsService: frame-type provider {(EnableFrameTypeProvider ? "enabled" : "disabled")}");
                 var rc = _native.Initialize(SessionName);
                 if (rc != 0)
                 {
@@ -117,11 +126,13 @@ namespace InfoPanel.FPS.Services
             // PresentMon only reports DXGI vs D3D9. Inspect the loaded modules once per
             // capture to distinguish D3D11/D3D12/Vulkan/OpenGL where the process allows it.
             var graphicsApiDetail = GraphicsApiDetector.Detect(processId);
+            var frameGenerationTechnology = GraphicsApiDetector.DetectFrameGeneration(processId);
 
             lock (_gate)
             {
                 _currentPid = processId;
                 _graphicsApiDetail = graphicsApiDetail;
+                _frameGenerationTechnology = frameGenerationTechnology;
                 _aggregator.Reset();
                 ResetSessionStats();
                 IsMonitoring = true;
@@ -170,6 +181,7 @@ namespace InfoPanel.FPS.Services
                 }
 
                 _graphicsApiDetail = null;
+                _frameGenerationTechnology = null;
                 _aggregator.Reset();
                 ResetSessionStats();
                 _latest = null;
@@ -270,7 +282,7 @@ namespace InfoPanel.FPS.Services
                 AllowsTearing = snapshot.AllowsTearing ? "Yes" : "No",
                 PresentMode = TranslatePresentMode(snapshot.PresentMode),
                 DisplayMode = DeriveDisplayMode(snapshot.PresentMode),
-                FrameGeneration = TranslateFrameGeneration(snapshot),
+                FrameGeneration = TranslateFrameGeneration(snapshot, _frameGenerationTechnology),
                 GraphicsApi = DescribeGraphicsApi(snapshot.Runtime, _graphicsApiDetail),
                 Status = _status,
                 FrameTimeCount = snapshot.FrameTimeCount,
@@ -339,7 +351,9 @@ namespace InfoPanel.FPS.Services
             };
         }
 
-        private static string TranslateFrameGeneration(NativeFrameAggregator.Snapshot snapshot)
+        private static string TranslateFrameGeneration(
+            NativeFrameAggregator.Snapshot snapshot,
+            string? detectedTechnology)
         {
             switch (snapshot.FrameType)
             {
@@ -364,6 +378,9 @@ namespace InfoPanel.FPS.Services
                 if (ratio >= 1.25 && snapshot.DisplayedFps - snapshot.Fps >= 5)
                     return $"Active ~{ratio:0.0}x (estimated)";
             }
+
+            if (!string.IsNullOrWhiteSpace(detectedTechnology))
+                return $"{detectedTechnology} (loaded)";
 
             return snapshot.FrameType == 2 || snapshot.FrameType == 3
                 ? "Off"

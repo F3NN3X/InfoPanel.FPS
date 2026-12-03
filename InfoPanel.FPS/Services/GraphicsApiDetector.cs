@@ -3,12 +3,9 @@ using System.Runtime.InteropServices;
 namespace InfoPanel.FPS.Services
 {
     /// <summary>
-    /// Infers the rendering API version from the modules loaded by the game process.
-    /// PresentMon's ETW runtime only distinguishes DXGI from D3D9, so D3D11/D3D12,
-    /// Vulkan and OpenGL are detected separately.
-    ///
-    /// Uses a Toolhelp module snapshot instead of reading process memory, which keeps
-    /// the plugin's anti-cheat profile closer to a normal overlay.
+    /// Infers the rendering API and frame-generation technology from the modules loaded
+    /// by the game process. Uses a Toolhelp module snapshot instead of reading process
+    /// memory, which keeps the plugin's anti-cheat profile closer to a normal overlay.
     /// </summary>
     public static class GraphicsApiDetector
     {
@@ -24,6 +21,58 @@ namespace InfoPanel.FPS.Services
         /// </summary>
         public static string? Detect(uint processId)
         {
+            var modules = GetModuleNames(processId);
+            if (modules == null)
+                return null;
+
+            bool hasD3D12 = modules.Contains("d3d12.dll", StringComparer.OrdinalIgnoreCase);
+            bool hasD3D11 = modules.Contains("d3d11.dll", StringComparer.OrdinalIgnoreCase);
+            bool hasD3D10 = modules.Contains("d3d10.dll", StringComparer.OrdinalIgnoreCase)
+                            || modules.Contains("d3d10_1.dll", StringComparer.OrdinalIgnoreCase)
+                            || modules.Contains("d3d10core.dll", StringComparer.OrdinalIgnoreCase);
+            bool hasD3D9 = modules.Contains("d3d9.dll", StringComparer.OrdinalIgnoreCase);
+            bool hasVulkan = modules.Contains("vulkan-1.dll", StringComparer.OrdinalIgnoreCase);
+            bool hasOpenGl = modules.Contains("opengl32.dll", StringComparer.OrdinalIgnoreCase);
+
+            // Some applications load both runtimes (browsers, tools). Do not guess
+            // in that case; report the ambiguity instead.
+            if (hasD3D12 && hasD3D11) return "DirectX 11/12";
+            if (hasD3D12) return "DirectX 12";
+            if (hasD3D11) return "DirectX 11";
+            if (hasD3D10) return "DirectX 10";
+            if (hasD3D9) return "Direct3D 9";
+            if (hasVulkan) return "Vulkan";
+            if (hasOpenGl) return "OpenGL";
+            return null;
+        }
+
+        /// <summary>
+        /// Returns the frame-generation technology whose runtime is loaded by the game,
+        /// or null when none is detected. This reports availability, not proof that the
+        /// feature is currently enabled.
+        /// </summary>
+        public static string? DetectFrameGeneration(uint processId)
+        {
+            var modules = GetModuleNames(processId);
+            if (modules == null)
+                return null;
+
+            if (modules.Contains("nvngx_dlssg.dll", StringComparer.OrdinalIgnoreCase))
+                return "NVIDIA DLSS";
+
+            if (modules.Contains("amd_fidelityfx_framegeneration_dx12.dll", StringComparer.OrdinalIgnoreCase)
+                || modules.Contains("ffx_framegeneration_dx12.dll", StringComparer.OrdinalIgnoreCase))
+                return "AMD FSR FG";
+
+            if (modules.Contains("libxess_fg.dll", StringComparer.OrdinalIgnoreCase)
+                || modules.Contains("xess_fg.dll", StringComparer.OrdinalIgnoreCase))
+                return "Intel XeFG";
+
+            return null;
+        }
+
+        private static HashSet<string>? GetModuleNames(uint processId)
+        {
             if (processId == 0)
                 return null;
 
@@ -36,13 +85,7 @@ namespace InfoPanel.FPS.Services
 
             try
             {
-                bool hasD3D12 = false;
-                bool hasD3D11 = false;
-                bool hasD3D10 = false;
-                bool hasD3D9 = false;
-                bool hasVulkan = false;
-                bool hasOpenGl = false;
-
+                var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                 var entry = new MODULEENTRY32W
                 {
                     dwSize = (uint)Marshal.SizeOf<MODULEENTRY32W>()
@@ -52,46 +95,22 @@ namespace InfoPanel.FPS.Services
                 {
                     do
                     {
-                        string name = entry.szModule;
-
-                        if (name.Equals("d3d12.dll", StringComparison.OrdinalIgnoreCase))
-                            hasD3D12 = true;
-                        else if (name.Equals("d3d11.dll", StringComparison.OrdinalIgnoreCase))
-                            hasD3D11 = true;
-                        else if (name.Equals("d3d10.dll", StringComparison.OrdinalIgnoreCase)
-                                 || name.Equals("d3d10_1.dll", StringComparison.OrdinalIgnoreCase)
-                                 || name.Equals("d3d10core.dll", StringComparison.OrdinalIgnoreCase))
-                            hasD3D10 = true;
-                        else if (name.Equals("d3d9.dll", StringComparison.OrdinalIgnoreCase))
-                            hasD3D9 = true;
-                        else if (name.Equals("vulkan-1.dll", StringComparison.OrdinalIgnoreCase))
-                            hasVulkan = true;
-                        else if (name.Equals("opengl32.dll", StringComparison.OrdinalIgnoreCase))
-                            hasOpenGl = true;
+                        names.Add(entry.szModule);
                     }
                     while (Module32NextW(snapshot, ref entry));
                 }
 
-                // Some applications load both runtimes (browsers, tools). Do not guess
-                // in that case; report the ambiguity instead.
-                if (hasD3D12 && hasD3D11) return "DirectX 11/12";
-                if (hasD3D12) return "DirectX 12";
-                if (hasD3D11) return "DirectX 11";
-                if (hasD3D10) return "DirectX 10";
-                if (hasD3D9) return "Direct3D 9";
-                if (hasVulkan) return "Vulkan";
-                if (hasOpenGl) return "OpenGL";
+                return names;
             }
             catch (Exception ex)
             {
                 Console.WriteLine($"GraphicsApiDetector: module scan for PID {processId} failed: {ex.Message}");
+                return null;
             }
             finally
             {
                 CloseHandle(snapshot);
             }
-
-            return null;
         }
 
         [DllImport("kernel32.dll", SetLastError = true)]

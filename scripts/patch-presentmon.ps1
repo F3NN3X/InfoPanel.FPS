@@ -76,16 +76,4 @@ if ($consumer -notmatch "p\.first == FrameType::NVIDIA_DLSS") {
 
 Write-Text $consumerPath $consumer
 
-$sessionPath = Join-Path $SourceDir "PresentData\PresentMonTraceSession.cpp"
-$session = Read-Text $sessionPath
-if ($session -notmatch "Intel-PresentMon provider is optional") {
-    $pattern = 'status = provider\.Enable\(sessionHandle, Intel_PresentMon::GUID\);\s*if \(status != ERROR_SUCCESS\) return status;'
-    if ($session -notmatch $pattern) {
-        throw "Could not find Intel_PresentMon provider enable in $sessionPath"
-    }
-    $replacement = "status = provider.Enable(sessionHandle, Intel_PresentMon::GUID);`r`n        if (status != ERROR_SUCCESS)`r`n        {`r`n            // The Intel-PresentMon provider is optional; keep the system providers enabled.`r`n            status = ERROR_SUCCESS;`r`n        }"
-    $session = [regex]::Replace($session, $pattern, $replacement)
-    Write-Text $sessionPath $session
-}
-
 Write-Host "PresentMon source patched for AMD FSR FG and NVIDIA DLSS frame types."

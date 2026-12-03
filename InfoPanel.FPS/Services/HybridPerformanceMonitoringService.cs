@@ -1,3 +1,4 @@
+using InfoPanel.FPS.Configuration;
 using InfoPanel.FPS.Interfaces;
 using InfoPanel.FPS.Models;
 
@@ -11,12 +12,14 @@ namespace InfoPanel.FPS.Services
     {
         private readonly NativePresentMonMetricsService _native = new();
         private readonly EtwFpsMonitoringService _managed = new();
+        private readonly PluginConfigurationService _configuration;
         private IPerformanceMonitoringService? _active;
 
         public event Action<PerformanceMetrics>? MetricsUpdated;
 
-        public HybridPerformanceMonitoringService()
+        public HybridPerformanceMonitoringService(PluginConfigurationService configuration)
         {
+            _configuration = configuration;
             _native.MetricsUpdated += Forward;
             _managed.MetricsUpdated += Forward;
         }
@@ -29,6 +32,7 @@ namespace InfoPanel.FPS.Services
 
         public void Initialize()
         {
+            _native.EnableFrameTypeProvider = _configuration.Current.EnableFrameTypeProvider;
             _native.Initialize();
             if (_native.IsAvailable)
             {

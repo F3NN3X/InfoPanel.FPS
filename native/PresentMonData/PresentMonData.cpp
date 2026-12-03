@@ -65,6 +65,7 @@ namespace
 
     std::atomic<bool> g_running{ false };
     std::atomic<uint32_t> g_targetPid{ 0 };
+    std::atomic<bool> g_trackFrameType{ false };
 
     void SetError(const std::string& message)
     {
@@ -275,6 +276,12 @@ namespace
 
 extern "C"
 {
+    int ipm_set_frame_type_enabled(int enabled)
+    {
+        g_trackFrameType.store(enabled != 0);
+        return 0;
+    }
+
      int ipm_initialize(const wchar_t* sessionName)
     {
         std::lock_guard<std::mutex> lock(g_apiMutex);
@@ -296,9 +303,11 @@ extern "C"
             g_consumer->mTrackGPU = true;
             g_consumer->mTrackGPUVideo = false;
             g_consumer->mTrackInput = false;
-            g_consumer->mTrackFrameType = true;
-            g_consumer->mTrackAppTiming = true;
-            g_consumer->mTrackPcLatency = true;
+            // Frame type requires the optional Intel-PresentMon provider. It is enabled
+            // only when the user opts in, because some anti-cheat titles block it.
+            g_consumer->mTrackFrameType = false;
+            g_consumer->mTrackAppTiming = false;
+            g_consumer->mTrackPcLatency = false;
             g_consumer->SetProviderToggleMode(true);
 
             g_traceSession = std::make_unique<PMTraceSession>();
@@ -367,6 +376,9 @@ extern "C"
 
         if (g_consumer)
         {
+            g_consumer->mTrackFrameType = g_trackFrameType.load();
+            g_consumer->mTrackAppTiming = false;
+            g_consumer->mTrackPcLatency = false;
             g_consumer->ResetPresentTrackingData(true);
             g_consumer->SetEventProcessingEnabled(true);
         }
@@ -374,41 +386,14 @@ extern "C"
         auto status = g_traceSession->StartProviders();
         if (status != ERROR_SUCCESS)
         {
-            // Optional providers can fail on systems without the vendor instrumentation.
-            // Disable them incrementally so frame-type tracking survives whenever possible.
+            // The frame-type provider is optional. Retry once without it so the normal
+            // DxgKrnl/DXGI display analysis still runs.
             g_traceSession->StopProviders();
 
             if (g_consumer)
-                g_consumer->mTrackPcLatency = false;
+                g_consumer->mTrackFrameType = false;
 
             status = g_traceSession->StartProviders();
-            if (status != ERROR_SUCCESS)
-            {
-                g_traceSession->StopProviders();
-
-                if (g_consumer)
-                {
-                    g_consumer->mTrackPcLatency = false;
-                    g_consumer->mTrackAppTiming = false;
-                }
-
-                status = g_traceSession->StartProviders();
-            }
-
-            if (status != ERROR_SUCCESS)
-            {
-                g_traceSession->StopProviders();
-
-                if (g_consumer)
-                {
-                    g_consumer->mTrackPcLatency = false;
-                    g_consumer->mTrackAppTiming = false;
-                    g_consumer->mTrackFrameType = false;
-                }
-
-                status = g_traceSession->StartProviders();
-            }
-
             if (status != ERROR_SUCCESS)
             {
                 SetError("failed to enable PresentMon providers: " + std::to_string(status));

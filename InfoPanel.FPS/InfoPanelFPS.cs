@@ -68,7 +68,7 @@ namespace InfoPanel.FPS
             _configurationService = new PluginConfigurationService(GetConfigPath());
 
             // Initialize services - in a real DI scenario, these would be injected
-            _performanceService = new HybridPerformanceMonitoringService();
+            _performanceService = new HybridPerformanceMonitoringService(_configurationService);
             _windowDetectionService = new WindowDetectionService(_configurationService);
             _systemInfoService = new SystemInformationService();
             _sensorService = new SensorManagementService(_configurationService);
