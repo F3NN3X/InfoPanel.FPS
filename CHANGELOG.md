@@ -2,6 +2,19 @@
 
 > **InfoPanel compatibility:** 2.0.x requires **InfoPanel 2.0 or newer** (net10.0 plugin SDK). **1.5.0** is the last release for **InfoPanel 1.x**; 2.0.0 cannot load in a 1.x engine.
 
+## v2.0.1 (Unreleased)
+
+- **Compatibility**
+  - Version bumped to 2.0.1. Targets `net10.0-windows` and the 2.0
+    `InfoPanel.Plugins` SDK; InfoPanel 1.x users stay on 1.5.0.
+
+- **FPS history**
+  - `frametime-history`: a new table with one `ms` column and the primary
+    swap chain's last 300 presented frame times, oldest first, from either
+    the native PresentData provider or the managed ETW fallback. Studio's
+    frame-time graphs and Frame pacing view can now draw every frame from
+    either FPS plugin.
+
 ## v2.0.0 (Unreleased)
 
 - **Compatibility**

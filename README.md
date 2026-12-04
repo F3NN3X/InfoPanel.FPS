@@ -2,7 +2,7 @@
 
 A standalone plugin for the InfoPanel app that displays real-time frame and hardware metrics for fullscreen applications.
 
-**Version:** 2.0.0  
+**Version:** 2.0.1  
 **Author:** F3NN3X
 
 ## InfoPanel compatibility
@@ -12,9 +12,9 @@ A standalone plugin for the InfoPanel app that displays real-time frame and hard
 | **2.0.x** | **2.0 and newer** | Built for the InfoPanel 2.0 plugin SDK on .NET 10. Runs in InfoPanel's plugin host process and uses the 2.0 settings page, actions, image and table APIs. |
 | **1.5.0** | **1.x (before 2.0)** | The last release for InfoPanel 1.x. Keep using it on a 1.x engine. |
 
-InfoPanel 2.0 can load 1.x plugins through its compatibility layer, but it cannot be the other way round: **2.0.0 targets `net10.0-windows` and the 2.0 `InfoPanel.Plugins` SDK, so InfoPanel 1.x cannot load it.** The version split is intentional — use 1.5.0 with InfoPanel 1.x and 2.0.0 with InfoPanel 2.0+.
+InfoPanel 2.0 can load 1.x plugins through its compatibility layer, but it cannot be the other way round: **2.0.1 targets `net10.0-windows` and the 2.0 `InfoPanel.Plugins` SDK, so InfoPanel 1.x cannot load it.** The version split is intentional - use 1.5.0 with InfoPanel 1.x and 2.0.1 with InfoPanel 2.0+.
 
-InfoPanel 2.0 is still in development; 2.0.0 is tested against `2.0.x` at `2.0.0-beta.2` with the 2.0 plugin loader and simulator.
+InfoPanel 2.0 is still in development; 2.0.1 is tested against `2.0.x` at `2.0.0-beta.2` with the 2.0 plugin loader and simulator.
 
 ## Overview
 
@@ -43,6 +43,9 @@ Both paths create the ETW session once at plugin startup. Providers are enabled 
 
 * FPS, presented FPS, displayed FPS and application FPS.
 * Frame time, displayed frame time, 1% low, 0.1% low, average/min/max FPS.
+* `frametime-history`: the primary swap chain's last 300 presented frame
+  times, oldest first, in one `ms` table column for Studio's every-frame
+  graphs.
 * Dropped frames and animation error/time.
 * CPU busy/wait/time, GPU busy/wait/time/duration and video busy/duration.
 

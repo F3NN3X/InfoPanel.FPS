@@ -7,11 +7,11 @@ using InfoPanel.Plugins;
 
 /*
  * Plugin: InfoPanel.FPS
- * Version: 2.0.0
+ * Version: 2.0.1
  * Author: F3NN3X
  * Description: Standalone InfoPanel FPS plugin. It uses a native PresentData provider built from Intel PresentMon 2.6.0 in-process, with a managed ETW fallback. No PresentMon service or external process is required.
  * Changelog (Recent):
- *   - v2.0.0 (in development): Major release. Changes tracked in CHANGELOG.md.
+ *   - v2.0.1 (in development): Adds the per-frame frametime-history table.
  *   - v1.5.0 (December 3, 2026): Replaced the PresentMonFps wrapper with a standalone capture stack. The native provider (PresentData/CommonUtilities) supplies every frame metric PresentMon 2.6.0 exposes (CPU/GPU busy/wait/time, video busy, latency fields, present mode, dropped frames, PSO compiles and frame type); the managed ETW core supplies FPS/frame time/lows as a fallback. The ETW session is created at startup and providers are toggled only while tracking, mirroring PresentMon 2.5+'s anti-cheat lifecycle. Optional per-frame CSV logging mirrors the native metrics. Frame type is reported only when PresentMon supplies it.
  *   - v1.1.0 (September 19, 2025): Architectural refactoring and reliability improvements.
  *     - Major refactoring using C# best practices with service-based architecture.
