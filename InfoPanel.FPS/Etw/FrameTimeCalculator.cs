@@ -8,7 +8,8 @@ namespace InfoPanel.FPS.Etw
         int FrameTimeCount,
         long LastPresentTimestamp,
         string Runtime,
-        int SyncInterval);
+        int SyncInterval,
+        double[]? RecentFrameTimes);
 
     /// <summary>
     /// Tracks Present events per swap chain. A process can have more than one swap chain
@@ -123,7 +124,25 @@ namespace InfoPanel.FPS.Etw
                 state.Count,
                 state.LastPresentTimestamp,
                 state.Runtime,
-                state.SyncInterval);
+                state.SyncInterval,
+                RecentFrameTimes(state, MaxFrameSamples));
+        }
+
+        /// <summary>
+        /// The last <paramref name="max"/> frame times of a chain in milliseconds, oldest first.
+        /// </summary>
+        private static double[] RecentFrameTimes(SwapChainState state, int max)
+        {
+            int count = Math.Min(state.Count, max);
+            if (count <= 0)
+                return Array.Empty<double>();
+
+            var times = new double[count];
+            int start = (state.Index - count + MaxFrameSamples) % MaxFrameSamples;
+            for (int i = 0; i < count; i++)
+                times[i] = state.FrameTimes[(start + i) % MaxFrameSamples]
+                    / (double)TimeSpan.TicksPerMillisecond;
+            return times;
         }
 
         public bool IsPrimaryKey(string key)

@@ -52,6 +52,7 @@ namespace InfoPanel.FPS.Services
 
         private readonly PluginImage _frameTimeGraph;
         private readonly PluginTable _frameHistoryTable;
+        private readonly PluginTable _frameTimeHistoryTable;
         private readonly object _sampleLock = new();
         private readonly Queue<FrameSample> _samples = new();
         private PerformanceMetrics? _lastSampledMetrics;
@@ -59,6 +60,7 @@ namespace InfoPanel.FPS.Services
 
         private const int GraphSamples = 120;
         private const int TableRows = 60;
+        private const int HistoryRows = 300;
 
         private readonly record struct FrameSample(DateTime Time, float Fps, float FrameTimeMs, float OnePercentLowFps);
 
@@ -310,6 +312,13 @@ namespace InfoPanel.FPS.Services
                 SensorConstants.FrameHistoryTableDisplayName,
                 BuildFrameHistoryTable(),
                 "0:72|1:64|2:104|3:72");
+            // The same one-column shape as RustPanel.RTSS/FPS, so the widgets'
+            // history role reads either family (and either API) alike.
+            _frameTimeHistoryTable = new PluginTable(
+                SensorConstants.FrameTimeHistoryTableId,
+                SensorConstants.FrameTimeHistoryTableDisplayName,
+                BuildFrameTimeHistoryTable(null),
+                "0:72");
 
             AddMetricSensor(SensorConstants.ApplicationFpsSensorId, SensorConstants.ApplicationFpsSensorDisplayName, SensorConstants.FpsUnit, m => m.ApplicationFps);
             AddMetricSensor(SensorConstants.DisplayedFrameTimeSensorId, SensorConstants.DisplayedFrameTimeSensorDisplayName, SensorConstants.FrameTimeUnit, m => m.DisplayedFrameTimeMs);
@@ -439,6 +448,7 @@ namespace InfoPanel.FPS.Services
 
             container.Entries.Add(_frameTimeGraph);
             container.Entries.Add(_frameHistoryTable);
+            container.Entries.Add(_frameTimeHistoryTable);
 
             containers.Add(container);
 
@@ -657,6 +667,7 @@ namespace InfoPanel.FPS.Services
                 _frameTimeGraph.SetImage(png);
 
             _frameHistoryTable.Value = BuildFrameHistoryTable();
+            _frameTimeHistoryTable.Value = BuildFrameTimeHistoryTable(metrics.RecentFrameTimes);
         }
 
         private void ClearFrameVisuals()
@@ -673,6 +684,7 @@ namespace InfoPanel.FPS.Services
 
             _frameTimeGraph.Clear();
             _frameHistoryTable.Value = BuildFrameHistoryTable();
+            _frameTimeHistoryTable.Value = BuildFrameTimeHistoryTable(null);
         }
 
         private DataTable BuildFrameHistoryTable()
@@ -698,6 +710,45 @@ namespace InfoPanel.FPS.Services
                 row[1] = new PluginSensor("fps", sample.Fps, "FPS");
                 row[2] = new PluginSensor("frametime", sample.FrameTimeMs, "ms");
                 row[3] = new PluginSensor("low", sample.OnePercentLowFps, "FPS");
+                table.Rows.Add(row);
+            }
+
+            return table;
+        }
+
+        /// <summary>
+        /// One frame time per row, oldest first, in a single <c>ms</c> column:
+        /// the <c>frametime-history</c> shape the widgets read. The backend's
+        /// per-frame ring is used when it has one; a backend that only keeps
+        /// the per-second samples falls back to those.
+        /// </summary>
+        private DataTable BuildFrameTimeHistoryTable(float[]? recentFrameTimes)
+        {
+            var table = new DataTable();
+            table.Columns.Add("ms", typeof(PluginSensor));
+
+            float[] frameTimes;
+            if (recentFrameTimes is { Length: > 0 })
+            {
+                frameTimes = recentFrameTimes.Length > HistoryRows
+                    ? recentFrameTimes.Skip(recentFrameTimes.Length - HistoryRows).ToArray()
+                    : recentFrameTimes;
+            }
+            else
+            {
+                lock (_sampleLock)
+                {
+                    frameTimes = _samples.Select(sample => sample.FrameTimeMs).ToArray();
+                }
+            }
+
+            foreach (float frameTime in frameTimes)
+            {
+                if (!float.IsFinite(frameTime) || frameTime <= 0)
+                    continue;
+
+                DataRow row = table.NewRow();
+                row[0] = new PluginSensor("frametime", frameTime, "ms");
                 table.Rows.Add(row);
             }
 

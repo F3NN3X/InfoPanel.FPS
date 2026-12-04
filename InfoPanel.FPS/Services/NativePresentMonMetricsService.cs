@@ -436,6 +436,9 @@ namespace InfoPanel.FPS.Services
                 GraphicsApi = TranslateRuntime(snapshot.Runtime),
                 Status = _status,
                 FrameTimeCount = snapshot.FrameTimeCount,
+                RecentFrameTimes = snapshot.RecentFrameTimes?
+                    .Select(value => (float)value)
+                    .ToArray(),
             };
 
             lock (_gate)

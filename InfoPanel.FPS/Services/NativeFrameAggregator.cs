@@ -71,6 +71,9 @@ namespace InfoPanel.FPS.Services
             public int Runtime { get; init; }
             public bool AllowsTearing { get; init; }
             public ulong LastPresentQpc { get; init; }
+
+            /// <summary>The primary chain's last frames, oldest first, for the history table.</summary>
+            public double[]? RecentFrameTimes { get; init; }
         }
 
         private readonly record struct FrameSample
@@ -364,7 +367,24 @@ namespace InfoPanel.FPS.Services
                 Runtime = latest.Runtime,
                 AllowsTearing = latest.AllowsTearing,
                 LastPresentQpc = chain.LastPresentQpc,
+                RecentFrameTimes = RecentFrameTimes(chain, MaxSamples),
             };
+        }
+
+        /// <summary>
+        /// The last <paramref name="max"/> frame times of a chain, oldest first.
+        /// </summary>
+        private static double[] RecentFrameTimes(ChainState chain, int max)
+        {
+            int count = Math.Min(chain.Count, max);
+            if (count <= 0)
+                return Array.Empty<double>();
+
+            var times = new double[count];
+            int start = (chain.Index - count + MaxSamples) % MaxSamples;
+            for (int i = 0; i < count; i++)
+                times[i] = chain.Samples[(start + i) % MaxSamples].FrameTimeMs;
+            return times;
         }
 
         private void TrimRecentPresents()

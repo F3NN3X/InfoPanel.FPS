@@ -95,6 +95,7 @@ namespace InfoPanel.FPS.Constants
         public const string FrameTimeGraphSensorId = "frametime-graph";
 
         public const string FrameHistoryTableId = "frame-history";
+        public const string FrameTimeHistoryTableId = "frametime-history";
 
         public const string ApplicationFpsSensorId = "app fps";
         public const string DisplayedFrameTimeSensorId = "displayed frame time";
@@ -187,6 +188,7 @@ namespace InfoPanel.FPS.Constants
         public const string FrameTimeGraphSensorDisplayName = "Frame Time Graph";
 
         public const string FrameHistoryTableDisplayName = "Frame History (last 60 s)";
+        public const string FrameTimeHistoryTableDisplayName = "Frametime History";
 
         public const string ApplicationFpsSensorDisplayName = "Application FPS";
         public const string DisplayedFrameTimeSensorDisplayName = "Displayed Frame Time";

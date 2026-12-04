@@ -172,6 +172,12 @@ namespace InfoPanel.FPS.Models
         public int FrameTimeCount { get; set; }
 
         /// <summary>
+        /// The last frames' times in milliseconds, oldest first, for the
+        /// <c>frametime-history</c> table. Null when the backend keeps none.
+        /// </summary>
+        public float[]? RecentFrameTimes { get; set; }
+
+        /// <summary>
         /// Frames rendered and displayed by the application per second, excluding
         /// PresentMon-classified generated frames.
         /// </summary>

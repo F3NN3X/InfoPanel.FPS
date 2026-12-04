@@ -255,6 +255,9 @@ namespace InfoPanel.FPS.Services
                 FrameGeneration = "Not reported",
                 Status = status,
                 FrameTimeCount = frameTimeCount,
+                RecentFrameTimes = snapshot.RecentFrameTimes?
+                    .Select(value => (float)value)
+                    .ToArray(),
             };
 
             lock (_gate)
