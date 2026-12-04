@@ -19,6 +19,7 @@ namespace InfoPanel.FPS.Configuration
             "opera",
             "vivaldi",
             "discord",
+            "meldstudio",
         };
 
         public static PluginConfiguration Default { get; } = CreateDefault();

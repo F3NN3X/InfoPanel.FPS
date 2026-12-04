@@ -141,7 +141,7 @@ In InfoPanel 2.0 the same options appear on the plugin's settings page. A change
 
 | Key | Type | Default | Meaning |
 |---|---|---|---|
-| `ExcludedProcesses` | list | `chrome,msedge,firefox,brave,opera,vivaldi,discord` | Process names that are never captured. Separate with `,`, `;` or `\|`. Names may include `.exe` and a path; both are normalized away, and matching is case-insensitive. `*` and `?` wildcards are supported. Set it empty to capture every application. |
+| `ExcludedProcesses` | list | `chrome,msedge,firefox,brave,opera,vivaldi,discord,meldstudio` | Process names that are never captured. Separate with `,`, `;` or `\|`. Names may include `.exe` and a path; both are normalized away, and matching is case-insensitive. `*` and `?` wildcards are supported. Set it empty to capture every application. |
 | `OnlyFullscreen` | bool | `true` | `true` captures only fullscreen windows. `false` also captures the regular foreground window. |
 | `KeepCapturingInBackground` | bool | `true` | `true` keeps updating when the tracked game is alt-tabbed but still running. `false` stops as soon as it loses foreground focus. |
 | `KeepTrackedAppWhileRunning` | bool | `true` | `true` keeps the tracked game when another fullscreen app comes to the foreground, as long as the game process is alive. `false` switches to the new foreground app immediately. The no-frames handover still applies when the tracked app has never presented. |
