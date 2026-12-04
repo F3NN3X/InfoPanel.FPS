@@ -163,8 +163,8 @@ namespace InfoPanel.FPS.Configuration
                 new PluginConfigProperty
                 {
                     Key = "NoCaptureText",
-                    DisplayName = "Text when nothing is captured",
-                    Description = "Shown by the \"Currently Capturing\" sensor when no game is captured. Leave empty for a blank title.",
+                    DisplayName = "Text when no game is detected",
+                    Description = "Returned by the \"Currently Capturing\" sensor when nothing is being captured. Any text, for example \"No Game\". Leave empty for a blank title.",
                     Type = PluginConfigType.String,
                     Value = c.NoCaptureText,
                 },

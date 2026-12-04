@@ -2,6 +2,17 @@
 
 > **InfoPanel compatibility:** 2.0.x requires **InfoPanel 2.0 or newer** (net10.0 plugin SDK). **1.5.0** is the last release for **InfoPanel 1.x**; 2.0.0 cannot load in a 1.x engine.
 
+## v2.0.2-preview.1 (December 4, 2026)
+
+Preview for InfoPanel 2.0.
+
+- **"Currently Capturing" text**
+  - The text returned when nothing is captured is now **`No Game`** by default (was `Nothing to capture`).
+  - It is fully customizable with `NoCaptureText` in `InfoPanel.FPS.dll.ini`, or from the plugin's settings page in InfoPanel 2.0. Any text works (`No Game`, `Idle`, `Desktop`); an empty value shows a blank title.
+  - The change applies live: saving the ini or changing the setting updates the panel without a restart. When a game is captured the sensor shows its window title again, and it returns to `NoCaptureText` when capture stops.
+- **Excluded processes**
+  - Meld Studio (`meldstudio`) is excluded from capture by default.
+
 ## v2.0.1 (Unreleased)
 
 - **Compatibility**

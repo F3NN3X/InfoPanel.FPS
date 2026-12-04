@@ -7,7 +7,7 @@ namespace InfoPanel.FPS.Configuration
     /// </summary>
     public sealed class PluginConfiguration
     {
-        public const string DefaultNoCaptureText = "Nothing to capture";
+        public const string DefaultNoCaptureText = "No Game";
         public const string DefaultCsvLogPath = "InfoPanel.FPS-frames.csv";
 
         private static readonly string[] DefaultExcludedProcesses =

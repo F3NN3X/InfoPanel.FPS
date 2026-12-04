@@ -7,7 +7,7 @@ using InfoPanel.Plugins;
 
 /*
  * Plugin: InfoPanel.FPS
- * Version: 2.0.1
+ * Version: 2.0.2-preview.1
  * Author: F3NN3X
  * Description: Standalone InfoPanel FPS plugin. It uses a native PresentData provider built from Intel PresentMon 2.6.0 in-process, with a managed ETW fallback. No PresentMon service or external process is required.
  * Changelog (Recent):

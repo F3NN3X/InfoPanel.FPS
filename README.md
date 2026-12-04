@@ -2,7 +2,7 @@
 
 A standalone plugin for the InfoPanel app that displays real-time frame and hardware metrics for fullscreen applications.
 
-**Version:** 2.0.1  
+**Version:** 2.0.2-preview.1  
 **Author:** F3NN3X
 
 ## InfoPanel compatibility
@@ -150,7 +150,7 @@ In InfoPanel 2.0 the same options appear on the plugin's settings page. A change
 | `EnableCsvLog` | bool | `false` | Writes one CSV row per PresentMon frame. See [CSV logging](#csv-logging). |
 | `CsvLogPath` | path | `InfoPanel.FPS-frames.csv` | CSV file name. Relative paths resolve from the plugin folder; absolute paths are used as-is. An empty value uses the default file name. |
 | `DebugLog` | bool | `true` | Writes capture diagnostics to `InfoPanel.FPS-debug.log` next to the plugin DLL. See [Debug log](#debug-log). |
-| `NoCaptureText` | text | `Nothing to capture` | Text shown by the `windowtitle` sensor when no game is being captured. Leave empty for a blank title. |
+| `NoCaptureText` | text | `No Game` | Text returned by the `windowtitle` ("Currently Capturing") sensor when no game is being captured. Any text is allowed (for example `No Game`, `Idle`, `Desktop`); leave empty for a blank title. It applies live, so the panel updates as soon as the ini is saved or the setting changes. |
 
 ### CSV logging
 
