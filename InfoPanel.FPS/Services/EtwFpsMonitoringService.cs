@@ -74,7 +74,7 @@ namespace InfoPanel.FPS.Services
                     _status = _host.Status;
                 }
 
-                Console.WriteLine($"EtwFpsMonitoringService: cannot monitor PID {processId}: {_host.Status}");
+                Log.Debug($"EtwFpsMonitoringService: cannot monitor PID {processId}: {_host.Status}");
                 return;
             }
 
@@ -94,7 +94,7 @@ namespace InfoPanel.FPS.Services
                 _pollTask = Task.Run(() => PublishLoopAsync(_pollCts.Token));
             }
 
-            Console.WriteLine($"EtwFpsMonitoringService: monitoring PID {processId}");
+            Log.Debug($"EtwFpsMonitoringService: monitoring PID {processId}");
             await Task.CompletedTask;
         }
 
@@ -120,7 +120,7 @@ namespace InfoPanel.FPS.Services
             if (task != null)
             {
                 try { task.Wait(2000); }
-                catch (Exception ex) { Console.WriteLine($"EtwFpsMonitoringService: poll loop stop: {ex.Message}"); }
+                catch (Exception ex) { Log.Warning($"EtwFpsMonitoringService: poll loop stop: {ex.Message}"); }
             }
 
             cts?.Dispose();
@@ -137,6 +137,25 @@ namespace InfoPanel.FPS.Services
                 _latest = null;
                 _status = _host.IsStarted ? _host.Status : _status;
             }
+        }
+
+        public void ResetStatistics()
+        {
+            lock (_gate)
+            {
+                // Keep _totalFramesReceived: it gates the no-frames handover, not the statistics.
+                _sessionFpsSum = 0;
+                _sessionFpsCount = 0;
+                _sessionFpsMin = 0;
+                _sessionFpsMax = 0;
+            }
+
+            Log.Info("Session statistics reset");
+        }
+
+        public void RefreshConfiguration()
+        {
+            // The managed ETW path has no reloadable options.
         }
 
         public PerformanceMetrics? GetCurrentMetrics()
@@ -166,7 +185,7 @@ namespace InfoPanel.FPS.Services
                 }
                 catch (Exception ex)
                 {
-                    Console.WriteLine($"EtwFpsMonitoringService: publish error: {ex.Message}");
+                    Log.Warning($"EtwFpsMonitoringService: publish error: {ex.Message}");
                 }
             }
         }
@@ -250,7 +269,7 @@ namespace InfoPanel.FPS.Services
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"EtwFpsMonitoringService: metrics handler failed: {ex.Message}");
+                Log.Warning($"EtwFpsMonitoringService: metrics handler failed: {ex.Message}");
             }
         }
 

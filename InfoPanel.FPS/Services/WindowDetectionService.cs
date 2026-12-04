@@ -43,7 +43,47 @@ namespace InfoPanel.FPS.Services
         [DllImport("user32.dll", SetLastError = true)]
         private static extern bool UnhookWinEvent(IntPtr hWinEventHook);
 
+        // An out-of-context WinEvent hook is delivered through the message queue of the thread
+        // that installed it, so that thread has to pump messages. InfoPanel 2.0 runs a plugin
+        // in a host process with no UI thread, so the service creates its own pump thread;
+        // without one the hook never fires and detection falls back to the 1 s poll only.
+        [StructLayout(LayoutKind.Sequential)]
+        private struct MSG
+        {
+            public IntPtr hwnd;
+            public uint message;
+            public IntPtr wParam;
+            public IntPtr lParam;
+            public uint time;
+            public int x;
+            public int y;
+            public uint lPrivate;
+        }
+
+        private const uint WM_QUIT = 0x0012;
+
+        [DllImport("user32.dll")]
+        private static extern int GetMessage(out MSG lpMsg, IntPtr hWnd, uint wMsgFilterMin, uint wMsgFilterMax);
+
+        [DllImport("user32.dll")]
+        private static extern bool PeekMessage(out MSG lpMsg, IntPtr hWnd, uint wMsgFilterMin, uint wMsgFilterMax, uint wRemoveMsg);
+
+        [DllImport("user32.dll")]
+        private static extern bool TranslateMessage(ref MSG lpMsg);
+
+        [DllImport("user32.dll")]
+        private static extern IntPtr DispatchMessage(ref MSG lpMsg);
+
+        [DllImport("user32.dll", SetLastError = true)]
+        private static extern bool PostThreadMessage(uint idThread, uint msg, IntPtr wParam, IntPtr lParam);
+
+        [DllImport("kernel32.dll")]
+        private static extern uint GetCurrentThreadId();
+
         private IntPtr _eventHook;
+        private Thread? _hookThread;
+        private uint _hookThreadId;
+        private volatile bool _hookRunning;
         private readonly WinEventDelegate _winEventProcDelegate;
         private readonly PluginConfigurationService _configuration;
         private DateTime _lastEventTime = DateTime.MinValue;
@@ -72,13 +112,13 @@ namespace InfoPanel.FPS.Services
         {
             if (_isMonitoring)
             {
-                Console.WriteLine("Window detection already started");
+                Log.Debug("Window detection already started");
                 return;
             }
 
             SetupEventHook();
             _isMonitoring = true;
-            Console.WriteLine("Window detection service started");
+            Log.Info("Window detection service started");
         }
 
         /// <summary>
@@ -86,13 +126,23 @@ namespace InfoPanel.FPS.Services
         /// </summary>
         public void StopMonitoring()
         {
+            _hookRunning = false;
+
+            if (_hookThreadId != 0)
+                PostThreadMessage(_hookThreadId, WM_QUIT, IntPtr.Zero, IntPtr.Zero);
+
+            _hookThread?.Join(TimeSpan.FromSeconds(1));
+            _hookThread = null;
+            _hookThreadId = 0;
+
             if (_eventHook != IntPtr.Zero)
             {
                 UnhookWinEvent(_eventHook);
                 _eventHook = IntPtr.Zero;
             }
+
             _isMonitoring = false;
-            Console.WriteLine("Window detection service stopped");
+            Log.Info("Window detection service stopped");
         }
 
         /// <summary>
@@ -107,13 +157,13 @@ namespace InfoPanel.FPS.Services
             HWND hWnd = GetForegroundWindow();
             if (hWnd == IntPtr.Zero)
             {
-                Console.WriteLine("GetCurrentTargetWindow: No foreground window");
+                Log.Debug("GetCurrentTargetWindow: No foreground window");
                 return null;
             }
 
             if (!GetWindowRect(hWnd, out RECT windowRect))
             {
-                Console.WriteLine($"GetCurrentTargetWindow: Failed to get window rectangle for hWnd {hWnd}");
+                Log.Debug($"GetCurrentTargetWindow: Failed to get window rectangle for hWnd {hWnd}");
                 return null;
             }
 
@@ -121,14 +171,14 @@ namespace InfoPanel.FPS.Services
             HMONITOR hMonitor = MonitorFromWindow(hWnd, MonitorFlags.MONITOR_DEFAULTTONEAREST);
             if (hMonitor == IntPtr.Zero)
             {
-                Console.WriteLine($"GetCurrentTargetWindow: No monitor found for hWnd {hWnd}");
+                Log.Debug($"GetCurrentTargetWindow: No monitor found for hWnd {hWnd}");
                 return null;
             }
 
             var monitorInfo = new MONITORINFO { cbSize = (uint)Marshal.SizeOf<MONITORINFO>() };
             if (!GetMonitorInfo(hMonitor, ref monitorInfo))
             {
-                Console.WriteLine($"GetCurrentTargetWindow: Failed to get monitor info for monitor {hMonitor}");
+                Log.Debug($"GetCurrentTargetWindow: Failed to get monitor info for monitor {hMonitor}");
                 return null;
             }
 
@@ -136,7 +186,7 @@ namespace InfoPanel.FPS.Services
             bool isPrimaryMonitor = monitorInfo.dwFlags.HasFlag(User32.MonitorInfoFlags.MONITORINFOF_PRIMARY);
             if (!isPrimaryMonitor)
             {
-                Console.WriteLine($"GetCurrentTargetWindow: Window {hWnd} is not on primary monitor, skipping");
+                Log.Debug($"GetCurrentTargetWindow: Window {hWnd} is not on primary monitor, skipping");
                 return null;
             }
 
@@ -155,16 +205,16 @@ namespace InfoPanel.FPS.Services
                                       (extendedFrameBounds.bottom - extendedFrameBounds.top);
                     isFullscreen = extendedArea >= monitorArea * MonitoringConstants.FullscreenAreaThreshold;
 
-                    Console.WriteLine($"Extended bounds check - hWnd: {hWnd}, Area: {extendedArea}, Monitor: {monitorArea}, Fullscreen: {isFullscreen}");
+                    Log.Debug($"Extended bounds check - hWnd: {hWnd}, Area: {extendedArea}, Monitor: {monitorArea}, Fullscreen: {isFullscreen}");
                 }
                 else
                 {
-                    Console.WriteLine($"Failed to get extended frame bounds for hWnd {hWnd}");
+                    Log.Debug($"Failed to get extended frame bounds for hWnd {hWnd}");
                 }
             }
             else
             {
-                Console.WriteLine($"Window bounds check - hWnd: {hWnd}, Area: {windowArea}, Monitor: {monitorArea}, Fullscreen: {isFullscreen}");
+                Log.Debug($"Window bounds check - hWnd: {hWnd}, Area: {windowArea}, Monitor: {monitorArea}, Fullscreen: {isFullscreen}");
             }
 
             if (!isFullscreen && onlyFullscreen)
@@ -177,7 +227,7 @@ namespace InfoPanel.FPS.Services
                         $"Foreground non-fullscreen: hWnd={hWnd}, pid={foregroundPid}, " +
                         $"title='{GetWindowTitle((IntPtr)hWnd)}'");
                 }
-                Console.WriteLine($"Window hWnd {hWnd} is not fullscreen and OnlyFullscreen is enabled");
+                Log.Debug($"Window hWnd {hWnd} is not fullscreen and OnlyFullscreen is enabled");
                 return null;
             }
 
@@ -185,7 +235,7 @@ namespace InfoPanel.FPS.Services
             GetWindowThreadProcessId(hWnd, out uint pid);
             if (!IsValidApplicationPid(pid, out string processName))
             {
-                Console.WriteLine($"Invalid or excluded PID {pid} for hWnd {hWnd}");
+                Log.Debug($"Invalid or excluded PID {pid} for hWnd {hWnd}");
                 return null;
             }
 
@@ -209,7 +259,7 @@ namespace InfoPanel.FPS.Services
                     $"hWnd={hWnd}, title='{windowTitle}'");
             }
 
-            Console.WriteLine($"Target window detected - hWnd: {hWnd}, PID: {pid}, Process: {processName}, Fullscreen: {isFullscreen}, Title: {windowTitle}");
+            Log.Debug($"Target window detected - hWnd: {hWnd}, PID: {pid}, Process: {processName}, Fullscreen: {isFullscreen}, Title: {windowTitle}");
             return windowInfo;
         }
 
@@ -218,22 +268,65 @@ namespace InfoPanel.FPS.Services
         /// </summary>
         private void SetupEventHook()
         {
-            _eventHook = SetWinEventHook(
-                EVENT_SYSTEM_FOREGROUND,
-                EVENT_SYSTEM_FOREGROUND,
-                IntPtr.Zero,
-                _winEventProcDelegate,
-                0,
-                0,
-                WINEVENT_OUTOFCONTEXT);
+            if (_hookThread != null)
+                return;
 
-            if (_eventHook == IntPtr.Zero)
+            var ready = new ManualResetEventSlim(false);
+            _hookThread = new Thread(() =>
             {
-                Console.WriteLine("Failed to set up window event hook");
+                _hookThreadId = GetCurrentThreadId();
+
+                // Create this thread's message queue before signaling readiness, so
+                // StopMonitoring's PostThreadMessage(WM_QUIT) can never race the first GetMessage.
+                PeekMessage(out _, IntPtr.Zero, 0, 0, 0);
+
+                _eventHook = SetWinEventHook(
+                    EVENT_SYSTEM_FOREGROUND,
+                    EVENT_SYSTEM_FOREGROUND,
+                    IntPtr.Zero,
+                    _winEventProcDelegate,
+                    0,
+                    0,
+                    WINEVENT_OUTOFCONTEXT);
+
+                ready.Set();
+
+                if (_eventHook == IntPtr.Zero)
+                    return;
+
+                try
+                {
+                    // Dispatch foreground-change notifications until StopMonitoring posts WM_QUIT.
+                    while (_hookRunning && GetMessage(out MSG msg, IntPtr.Zero, 0, 0) > 0)
+                    {
+                        TranslateMessage(ref msg);
+                        DispatchMessage(ref msg);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Log.Warning($"Window event hook loop failed: {ex.Message}");
+                }
+            })
+            {
+                IsBackground = true,
+                Name = "InfoPanel.FPS window hook",
+            };
+
+            _hookRunning = true;
+            _hookThread.Start();
+
+            if (!ready.Wait(TimeSpan.FromSeconds(2)))
+            {
+                Log.Warning("Window event hook did not start in time");
+            }
+            else if (_eventHook == IntPtr.Zero)
+            {
+                Log.Warning("Failed to set up window event hook");
             }
             else
             {
-                Console.WriteLine("Window event hook established");
+                Log.Info("Window event hook established");
             }
         }
 
@@ -268,7 +361,7 @@ namespace InfoPanel.FPS.Services
                 
                 var windowInfo = AnalyzeWindow(hwnd);
                 
-                Console.WriteLine($"Window change detected - PID: {windowInfo.ProcessId}, " +
+                Log.Debug($"Window change detected - PID: {windowInfo.ProcessId}, " +
                                 $"Title: {windowInfo.WindowTitle}, " +
                                 $"Fullscreen: {windowInfo.IsFullscreen}");
 
@@ -276,7 +369,7 @@ namespace InfoPanel.FPS.Services
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"Error handling window change: {ex}");
+                Log.Debug($"Error handling window change: {ex}");
             }
         }
 
@@ -321,7 +414,7 @@ namespace InfoPanel.FPS.Services
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"Error analyzing window {hWnd}: {ex}");
+                Log.Debug($"Error analyzing window {hWnd}: {ex}");
             }
 
             return windowInfo;
@@ -372,7 +465,7 @@ namespace InfoPanel.FPS.Services
                 bool isPrimaryMonitor = monitorInfo.dwFlags.HasFlag(User32.MonitorInfoFlags.MONITORINFOF_PRIMARY);
                 if (!isPrimaryMonitor)
                 {
-                    Console.WriteLine($"IsWindowFullscreen: Window {hWnd} is not on primary monitor");
+                    Log.Debug($"IsWindowFullscreen: Window {hWnd} is not on primary monitor");
                     return false;
                 }
 
@@ -392,19 +485,19 @@ namespace InfoPanel.FPS.Services
                                           (extendedFrameBounds.bottom - extendedFrameBounds.top);
                         isFullscreen = extendedArea >= monitorArea * MonitoringConstants.FullscreenAreaThreshold;
                         
-                        Console.WriteLine($"Extended bounds check - Area: {extendedArea}, Monitor: {monitorArea}, Fullscreen: {isFullscreen}");
+                        Log.Debug($"Extended bounds check - Area: {extendedArea}, Monitor: {monitorArea}, Fullscreen: {isFullscreen}");
                     }
                 }
                 else
                 {
-                    Console.WriteLine($"Window bounds check - Area: {windowArea}, Monitor: {monitorArea}, Fullscreen: {isFullscreen}");
+                    Log.Debug($"Window bounds check - Area: {windowArea}, Monitor: {monitorArea}, Fullscreen: {isFullscreen}");
                 }
 
                 return isFullscreen;
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"Error checking fullscreen status for window {hWnd}: {ex}");
+                Log.Debug($"Error checking fullscreen status for window {hWnd}: {ex}");
                 return false;
             }
         }
@@ -424,14 +517,14 @@ namespace InfoPanel.FPS.Services
                 uint currentProcessId = (uint)Environment.ProcessId;
                 if (pid == currentProcessId)
                 {
-                    Console.WriteLine($"PID validation - Excluding own process: {pid}");
+                    Log.Debug($"PID validation - Excluding own process: {pid}");
                     return false;
                 }
 
                 // Basic validation
                 if (pid <= 4 || process.MainWindowHandle == IntPtr.Zero)
                 {
-                    Console.WriteLine($"PID validation - PID: {pid}, MainWindow: {process.MainWindowHandle}, Invalid: basic validation failed");
+                    Log.Debug($"PID validation - PID: {pid}, MainWindow: {process.MainWindowHandle}, Invalid: basic validation failed");
                     return false;
                 }
 
@@ -449,7 +542,7 @@ namespace InfoPanel.FPS.Services
                 {
                     if (lowerName.Contains(excluded))
                     {
-                        Console.WriteLine($"PID validation - Excluding process: {pid} ({processName})");
+                        Log.Debug($"PID validation - Excluding process: {pid} ({processName})");
                         return false;
                     }
                 }
@@ -457,21 +550,21 @@ namespace InfoPanel.FPS.Services
                 // Apply the user's exclusion list from InfoPanel.FPS.dll.ini
                 if (_configuration.Current.IsProcessExcluded(processName))
                 {
-                    Console.WriteLine($"PID validation - Excluding process from config: {pid} ({processName})");
+                    Log.Debug($"PID validation - Excluding process from config: {pid} ({processName})");
                     return false;
                 }
 
-                Console.WriteLine($"PID validation - PID: {pid}, Process: {processName}, Valid: true");
+                Log.Debug($"PID validation - PID: {pid}, Process: {processName}, Valid: true");
                 return true;
             }
             catch (ArgumentException)
             {
-                Console.WriteLine($"PID {pid} not found");
+                Log.Debug($"PID {pid} not found");
                 return false;
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"Error validating PID {pid}: {ex}");
+                Log.Debug($"Error validating PID {pid}: {ex}");
                 return false;
             }
         }

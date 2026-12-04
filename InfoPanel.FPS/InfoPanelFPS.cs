@@ -7,10 +7,11 @@ using InfoPanel.Plugins;
 
 /*
  * Plugin: InfoPanel.FPS
- * Version: 1.5.0
+ * Version: 2.0.0
  * Author: F3NN3X
  * Description: Standalone InfoPanel FPS plugin. It uses a native PresentData provider built from Intel PresentMon 2.6.0 in-process, with a managed ETW fallback. No PresentMon service or external process is required.
  * Changelog (Recent):
+ *   - v2.0.0 (in development): Major release. Changes tracked in CHANGELOG.md.
  *   - v1.5.0 (December 3, 2026): Replaced the PresentMonFps wrapper with a standalone capture stack. The native provider (PresentData/CommonUtilities) supplies every frame metric PresentMon 2.6.0 exposes (CPU/GPU busy/wait/time, video busy, latency fields, present mode, dropped frames, PSO compiles and frame type); the managed ETW core supplies FPS/frame time/lows as a fallback. The ETW session is created at startup and providers are toggled only while tracking, mirroring PresentMon 2.5+'s anti-cheat lifecycle. Optional per-frame CSV logging mirrors the native metrics. Frame type is reported only when PresentMon supplies it.
  *   - v1.1.0 (September 19, 2025): Architectural refactoring and reliability improvements.
  *     - Major refactoring using C# best practices with service-based architecture.
@@ -38,7 +39,7 @@ namespace InfoPanel.FPS
     /// Main plugin class that coordinates between services to monitor fullscreen application performance.
     /// Uses dependency injection pattern with dedicated services for better separation of concerns.
     /// </summary>
-    public class FpsPlugin : BasePlugin, IDisposable
+    public class FpsPlugin : BasePlugin, IDisposable, IPluginConfigurable, IPluginActionStates
     {
         /// <summary>
         /// How long a newly tracked app may run without producing a single PresentMon frame
@@ -70,9 +71,7 @@ namespace InfoPanel.FPS
                 "Standalone FPS plugin using native PresentData and in-process ETW capture"
             )
         {
-            // Critical: Add early logging for debugging
-            System.Diagnostics.Debug.WriteLine("=== InfoPanel.FPS Constructor Called ===");
-            Console.WriteLine("=== InfoPanel.FPS Constructor Called ===");
+            Log.Info($"InfoPanel.FPS {typeof(FpsPlugin).Assembly.GetName().Version?.ToString(3) ?? "unknown"} loading");
 
             // Load the user options next to the plugin DLL.
             _configurationService = new PluginConfigurationService(GetConfigPath());
@@ -88,19 +87,94 @@ namespace InfoPanel.FPS
             // Subscribe to service events
             _performanceService.MetricsUpdated += OnPerformanceMetricsUpdated;
             _windowDetectionService.WindowChanged += OnWindowChanged;
+            _systemInfoService.InformationRefreshed += OnSystemInformationRefreshed;
 
-            Console.WriteLine("FpsPlugin initialized with all services");
+            Log.Debug("FpsPlugin initialized with all services");
         }
-
-        /// <summary>
-        /// User-editable options for exclusions, fullscreen-only and capture text.
-        /// </summary>
-        public override string? ConfigFilePath => _configurationService?.FilePath;
 
         /// <summary>
         /// Updates occur every 1 second for stable UI refreshes.
         /// </summary>
         public override TimeSpan UpdateInterval => TimeSpan.FromSeconds(MonitoringConstants.UiUpdateIntervalSeconds);
+
+        /// <summary>
+        /// The options InfoPanel 2.0 lists on the plugin's settings page.
+        /// </summary>
+        public IReadOnlyList<PluginConfigProperty> ConfigProperties => _configurationService.GetConfigProperties();
+
+        /// <summary>
+        /// Applies one settings-UI change. The ini is updated too, so the next start reads the
+        /// same values (two options only take effect after a restart).
+        /// </summary>
+        public void ApplyConfig(string key, object? value)
+        {
+            try
+            {
+                _configurationService.Apply(key, value);
+                PluginDebugLog.Enabled = _configurationService.Current.DebugLog;
+                _performanceService.RefreshConfiguration();
+            }
+            catch (Exception ex)
+            {
+                Log.Warning($"Applying setting '{key}' failed: {ex.Message}");
+            }
+        }
+
+        /// <summary>
+        /// Describes the actions InfoPanel 2.0 shows as buttons.
+        /// </summary>
+        public PluginActionState? Describe(string method) => method switch
+        {
+            nameof(ResetStatistics) when !_performanceService.IsMonitoring => new PluginActionState
+            {
+                Enabled = false,
+                State = "Nothing is being captured",
+            },
+            nameof(ResetStatistics) => new PluginActionState
+            {
+                State = $"Tracking PID {_currentState.Window.ProcessId}",
+            },
+            nameof(ReloadConfiguration) => new PluginActionState
+            {
+                State = Path.GetFileName(_configurationService.FilePath),
+            },
+            _ => null,
+        };
+
+        /// <summary>Re-reads the ini and applies the options that can change while running.</summary>
+        [PluginAction("Reload configuration")]
+        public void ReloadConfiguration()
+        {
+            _configurationService.Reload();
+            PluginDebugLog.Enabled = _configurationService.Current.DebugLog;
+            _performanceService.RefreshConfiguration();
+            Log.Info("Configuration reloaded from the settings action");
+        }
+
+        /// <summary>Clears the session average/min/max and the 1% low buffer without stopping capture.</summary>
+        [PluginAction("Reset session statistics")]
+        public void ResetStatistics()
+        {
+            _performanceService.ResetStatistics();
+        }
+
+        /// <summary>Opens the plugin folder in Explorer (logs and the ini live there).</summary>
+        [PluginAction("Open plugin folder")]
+        public void OpenPluginFolder()
+        {
+            try
+            {
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+                {
+                    FileName = Path.GetDirectoryName(_configurationService.FilePath) ?? AppContext.BaseDirectory,
+                    UseShellExecute = true,
+                });
+            }
+            catch (Exception ex)
+            {
+                Log.Warning($"Opening the plugin folder failed: {ex.Message}");
+            }
+        }
 
         /// <summary>
         /// Initializes the plugin and starts monitoring services.
@@ -109,7 +183,7 @@ namespace InfoPanel.FPS
         {
             try
             {
-                Console.WriteLine("=== FpsPlugin Initialize() called ===");
+                Log.Info("FpsPlugin initializing");
 
                 _cancellationTokenSource = new CancellationTokenSource();
 
@@ -129,11 +203,11 @@ namespace InfoPanel.FPS
                 // Perform initial window check
                 _ = Task.Run(async () => await PerformInitialWindowCheckAsync().ConfigureAwait(false));
 
-                Console.WriteLine("FpsPlugin initialization completed");
+                Log.Info("FpsPlugin initialized");
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"Error during plugin initialization: {ex}");
+                Log.Warning($"Error during plugin initialization: {ex.Message}");
             }
         }
 
@@ -144,18 +218,18 @@ namespace InfoPanel.FPS
         {
             try
             {
-                Console.WriteLine("=== FpsPlugin Load() called ===");
+                Log.Debug("=== FpsPlugin Load() called ===");
 
                 _sensorService.CreateAndRegisterSensors(containers);
                 
                 // Update sensors with initial system information
                 _sensorService.UpdateSystemSensors(_currentState.System);
                 
-                Console.WriteLine("Sensors loaded and registered with InfoPanel");
+                Log.Debug("Sensors loaded and registered with InfoPanel");
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"Error loading sensors: {ex}");
+                Log.Warning($"Error loading sensors: {ex.Message}");
             }
         }
 
@@ -187,17 +261,17 @@ namespace InfoPanel.FPS
                 {
                     if (!IsProcessRunning(trackedPid))
                     {
-                        Console.WriteLine($"UpdateAsync: Monitored process {trackedPid} no longer exists; stopping monitoring");
+                        Log.Debug($"UpdateAsync: Monitored process {trackedPid} no longer exists; stopping monitoring");
                         await StopMonitoringAsync().ConfigureAwait(false);
                     }
                     else if (IsTrackedProcessExcluded())
                     {
-                        Console.WriteLine($"UpdateAsync: Monitored process {trackedPid} is excluded by configuration; stopping monitoring");
+                        Log.Debug($"UpdateAsync: Monitored process {trackedPid} is excluded by configuration; stopping monitoring");
                         await StopMonitoringAsync().ConfigureAwait(false);
                     }
                     else if (!configuration.KeepCapturingInBackground && foregroundPid != trackedPid)
                     {
-                        Console.WriteLine($"UpdateAsync: Monitored process {trackedPid} lost foreground focus and background capture is disabled");
+                        Log.Debug($"UpdateAsync: Monitored process {trackedPid} lost foreground focus and background capture is disabled");
                         await StopMonitoringAsync().ConfigureAwait(false);
                     }
                     else if (foregroundPid != 0 && foregroundPid != trackedPid
@@ -210,11 +284,11 @@ namespace InfoPanel.FPS
                     {
                         if (configuration.KeepTrackedAppWhileRunning)
                         {
-                            Console.WriteLine($"UpdateAsync: Foreground PID {foregroundPid} differs, but tracked process {trackedPid} is still running; keeping capture");
+                            Log.Debug($"UpdateAsync: Foreground PID {foregroundPid} differs, but tracked process {trackedPid} is still running; keeping capture");
                         }
                         else
                         {
-                            Console.WriteLine($"UpdateAsync: Target PID changed from {trackedPid} to {foregroundPid}; switching capture");
+                            Log.Debug($"UpdateAsync: Target PID changed from {trackedPid} to {foregroundPid}; switching capture");
                             await StopMonitoringAsync().ConfigureAwait(false);
                         }
                     }
@@ -232,7 +306,7 @@ namespace InfoPanel.FPS
                 _currentState.LastUpdate = DateTime.Now;
 
                 // Log current state for debugging
-                Console.WriteLine($"UpdateAsync - Monitoring: {_performanceService.IsMonitoring}, " +
+                Log.Debug($"UpdateAsync - Monitoring: {_performanceService.IsMonitoring}, " +
                                 $"Window PID: {trackedPid}, " +
                                 $"Foreground PID: {foregroundPid}, " +
                                 $"FPS: {_currentState.Performance.Fps:F1}, " +
@@ -241,7 +315,7 @@ namespace InfoPanel.FPS
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"Error in UpdateAsync: {ex}");
+                Log.Warning($"UpdateAsync failed: {ex.Message}");
             }
 
             await Task.CompletedTask;
@@ -270,7 +344,7 @@ namespace InfoPanel.FPS
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"Error in initial window check: {ex}");
+                Log.Warning($"Initial window check failed: {ex.Message}");
             }
         }
 
@@ -293,7 +367,7 @@ namespace InfoPanel.FPS
                     uint foregroundPid = currentWindow?.ProcessId ?? 0;
                     uint trackedPid = _currentState.Window.ProcessId;
 
-                    Console.WriteLine($"Continuous monitoring check - Foreground PID: {foregroundPid}, " +
+                    Log.Debug($"Continuous monitoring check - Foreground PID: {foregroundPid}, " +
                                     $"Tracked PID: {trackedPid}, " +
                                     $"Title: {currentWindow?.WindowTitle ?? "None"}, " +
                                     $"IsMonitoring: {_performanceService.IsMonitoring}, " +
@@ -302,7 +376,7 @@ namespace InfoPanel.FPS
 
                     if (foregroundPid != 0 && !_performanceService.IsMonitoring)
                     {
-                        Console.WriteLine($"STARTING monitoring for target app PID {foregroundPid}");
+                        Log.Info($"Starting capture for PID {foregroundPid}");
                         _currentState.Window = currentWindow!;
                         _currentState.System = systemInfo;
                         _currentState.IsMonitoring = true;
@@ -313,7 +387,7 @@ namespace InfoPanel.FPS
                     }
                     else if (foregroundPid != 0 && foregroundPid != trackedPid && !configuration.KeepTrackedAppWhileRunning)
                     {
-                        Console.WriteLine($"DIFFERENT PROCESS DETECTED: Current={trackedPid}, New={foregroundPid}. Switching monitoring.");
+                        Log.Info($"Process changed {trackedPid} -> {foregroundPid}; switching capture");
                         await StopMonitoringAsync().ConfigureAwait(false);
                         _currentState.Window = currentWindow!;
                         _currentState.System = systemInfo;
@@ -331,19 +405,19 @@ namespace InfoPanel.FPS
                     {
                         if (!IsProcessRunning(trackedPid))
                         {
-                            Console.WriteLine($"Currently monitored process {trackedPid} no longer exists, stopping monitoring");
+                            Log.Debug($"Currently monitored process {trackedPid} no longer exists, stopping monitoring");
                             await StopMonitoringAsync().ConfigureAwait(false);
                             _currentState.System = systemInfo;
                         }
                         else if (IsTrackedProcessExcluded())
                         {
-                            Console.WriteLine($"Currently monitored process {trackedPid} is excluded by configuration, stopping monitoring");
+                            Log.Debug($"Currently monitored process {trackedPid} is excluded by configuration, stopping monitoring");
                             await StopMonitoringAsync().ConfigureAwait(false);
                             _currentState.System = systemInfo;
                         }
                         else if (!configuration.KeepCapturingInBackground && foregroundPid != trackedPid)
                         {
-                            Console.WriteLine($"Currently monitored process {trackedPid} lost foreground focus and background capture is disabled, stopping monitoring");
+                            Log.Debug($"Currently monitored process {trackedPid} lost foreground focus and background capture is disabled, stopping monitoring");
                             await StopMonitoringAsync().ConfigureAwait(false);
                             _currentState.System = systemInfo;
                         }
@@ -355,16 +429,16 @@ namespace InfoPanel.FPS
                                 && !string.IsNullOrWhiteSpace(currentWindow.WindowTitle)
                                 && _currentState.Window.WindowTitle != currentWindow.WindowTitle)
                             {
-                                Console.WriteLine($"Same process, updating window title from '{_currentState.Window.WindowTitle}' to '{currentWindow.WindowTitle}'");
+                                Log.Debug($"Same process, updating window title from '{_currentState.Window.WindowTitle}' to '{currentWindow.WindowTitle}'");
                                 _currentState.Window.WindowTitle = currentWindow.WindowTitle;
                             }
                             else if (foregroundPid == 0)
                             {
-                                Console.WriteLine($"Monitored process {trackedPid} is in the background; keeping capture active");
+                                Log.Debug($"Monitored process {trackedPid} is in the background; keeping capture active");
                             }
                             else if (foregroundPid != trackedPid)
                             {
-                                Console.WriteLine($"Monitored process {trackedPid} is still running; keeping capture instead of foreground PID {foregroundPid}");
+                                Log.Debug($"Monitored process {trackedPid} is still running; keeping capture instead of foreground PID {foregroundPid}");
                             }
 
                             _currentState.System = systemInfo;
@@ -387,7 +461,7 @@ namespace InfoPanel.FPS
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"Continuous monitoring loop error: {ex}");
+                Log.Warning($"Continuous monitoring loop failed: {ex.Message}");
             }
         }
 
@@ -455,7 +529,7 @@ namespace InfoPanel.FPS
             {
                 // Protected/anti-cheat processes can deny the query even while they are
                 // alive. Do not drop capture just because the check was denied.
-                Console.WriteLine($"Error checking if process {processId} exists; assuming it is still running: {ex}");
+                Log.Debug($"Could not query process {processId}; assuming it is still running: {ex.Message}");
                 return true;
             }
         }
@@ -469,11 +543,11 @@ namespace InfoPanel.FPS
             {
                 if (_performanceService.IsMonitoring)
                 {
-                    Console.WriteLine($"Performance service already monitoring, stopping first");
+                    Log.Debug($"Performance service already monitoring, stopping first");
                     _performanceService.StopMonitoring();
                 }
 
-                Console.WriteLine($"StartMonitoringAsync: Starting monitoring for process ID: {processId}");
+                Log.Debug($"StartMonitoringAsync: Starting monitoring for process ID: {processId}");
 
                 // Reset performance metrics like the old version
                 _currentState.Performance = new PerformanceMetrics();
@@ -481,15 +555,15 @@ namespace InfoPanel.FPS
                 // Start performance monitoring
                 var cancellationToken = _cancellationTokenSource?.Token ?? CancellationToken.None;
                 
-                Console.WriteLine($"StartMonitoringAsync: Calling _performanceService.StartMonitoringAsync for PID: {processId}");
+                Log.Debug($"StartMonitoringAsync: Calling _performanceService.StartMonitoringAsync for PID: {processId}");
                 await _performanceService.StartMonitoringAsync(processId, cancellationToken).ConfigureAwait(false);
 
-                Console.WriteLine($"StartMonitoringAsync: Performance service IsMonitoring: {_performanceService.IsMonitoring}");
+                Log.Debug($"StartMonitoringAsync: Performance service IsMonitoring: {_performanceService.IsMonitoring}");
                 _monitoringStartedUtc = DateTime.UtcNow;
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"StartMonitoringAsync: Error starting monitoring for PID {processId}: {ex}");
+                Log.Warning($"Starting monitoring for PID {processId} failed: {ex.Message}");
                 _currentState.IsMonitoring = false;
             }
         }
@@ -508,7 +582,7 @@ namespace InfoPanel.FPS
             try
             {
                 uint previousPid = _currentState.Window.ProcessId;
-                Console.WriteLine($"{source}: tracked PID {previousPid} has no frames; switching capture to foreground PID {foregroundPid}");
+                Log.Debug($"{source}: tracked PID {previousPid} has no frames; switching capture to foreground PID {foregroundPid}");
                 PluginDebugLog.Write($"{source} switch: tracked pid={previousPid} produced no frames; switching to foreground pid={foregroundPid}");
 
                 await StopMonitoringAsync().ConfigureAwait(false);
@@ -531,7 +605,7 @@ namespace InfoPanel.FPS
         {
             try
             {
-                Console.WriteLine("Stopping performance monitoring");
+                Log.Info("Stopping capture");
 
                 _performanceService.StopMonitoring();
                 _currentState.IsMonitoring = false;
@@ -543,11 +617,11 @@ namespace InfoPanel.FPS
                 // Update sensors immediately to show reset state
                 _sensorService.UpdateSensors(_currentState);
 
-                Console.WriteLine("Performance monitoring stopped and state reset");
+                Log.Info("Capture stopped and sensors reset");
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"Error stopping monitoring: {ex}");
+                Log.Warning($"Stopping monitoring failed: {ex.Message}");
             }
 
             await Task.CompletedTask;
@@ -562,17 +636,14 @@ namespace InfoPanel.FPS
             {
                 _currentState.Performance = metrics;
 
-                // PresentMon introspection knows the actual adapter name; prefer it over WMI.
-                if (!string.IsNullOrWhiteSpace(metrics.GpuName)
-                    && !string.Equals(_currentState.System.GpuName, metrics.GpuName, StringComparison.Ordinal))
-                {
-                    _currentState.System.GpuName = metrics.GpuName;
-                    _sensorService.UpdateSystemSensors(_currentState.System);
-                }
+                // PresentMon introspection knows the actual adapter name; prefer it over WMI and
+                // stop the background WMI lookup from reporting a different adapter later.
+                if (!string.IsNullOrWhiteSpace(metrics.GpuName))
+                    _systemInfoService.SetGpuNameOverride(metrics.GpuName);
 
                 _sensorService.UpdatePerformanceSensors(metrics);
                 
-                Console.WriteLine($"Performance metrics updated - FPS: {metrics.Fps:F1}, " +
+                Log.Debug($"Performance metrics updated - FPS: {metrics.Fps:F1}, " +
                                 $"Displayed FPS: {metrics.DisplayedFps:F1}, " +
                                 $"Frame Time: {metrics.FrameTime:F2}ms, " +
                                 $"1% Low: {metrics.OnePercentLowFps:F1}, " +
@@ -580,7 +651,23 @@ namespace InfoPanel.FPS
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"Error handling performance metrics update: {ex}");
+                Log.Warning($"Handling performance metrics failed: {ex.Message}");
+            }
+        }
+
+        /// <summary>
+        /// Publishes a system information refresh (the background GPU lookup finishing).
+        /// </summary>
+        private void OnSystemInformationRefreshed(SystemInformation systemInformation)
+        {
+            try
+            {
+                _currentState.System = systemInformation;
+                _sensorService.UpdateSystemSensors(systemInformation);
+            }
+            catch (Exception ex)
+            {
+                Log.Warning($"Handling system information refresh failed: {ex.Message}");
             }
         }
 
@@ -591,7 +678,7 @@ namespace InfoPanel.FPS
         {
             try
             {
-                Console.WriteLine($"Window changed - PID: {windowInfo.ProcessId}, " +
+                Log.Debug($"Window changed - PID: {windowInfo.ProcessId}, " +
                                 $"Title: {windowInfo.WindowTitle}, " +
                                 $"Fullscreen: {windowInfo.IsFullscreen}");
 
@@ -600,14 +687,14 @@ namespace InfoPanel.FPS
                 if (_performanceService.IsMonitoring
                     && (!windowInfo.IsValid || windowInfo.ProcessId != _currentState.Window.ProcessId))
                 {
-                    Console.WriteLine($"Ignoring foreground window change to PID {windowInfo.ProcessId}; still capturing PID {_currentState.Window.ProcessId}");
+                    Log.Debug($"Ignoring foreground window change to PID {windowInfo.ProcessId}; still capturing PID {_currentState.Window.ProcessId}");
                     return;
                 }
 
                 // Do not show a regular app as "currently capturing" when fullscreen-only is on.
                 if (_configurationService.Current.OnlyFullscreen && !windowInfo.IsFullscreen)
                 {
-                    Console.WriteLine($"Ignoring non-fullscreen window change to PID {windowInfo.ProcessId}; OnlyFullscreen is enabled");
+                    Log.Debug($"Ignoring non-fullscreen window change to PID {windowInfo.ProcessId}; OnlyFullscreen is enabled");
                     return;
                 }
 
@@ -618,7 +705,7 @@ namespace InfoPanel.FPS
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"Error handling window change: {ex}");
+                Log.Warning($"Handling window change failed: {ex.Message}");
             }
         }
 
@@ -636,6 +723,7 @@ namespace InfoPanel.FPS
                         // Unsubscribe from events
                         _performanceService.MetricsUpdated -= OnPerformanceMetricsUpdated;
                         _windowDetectionService.WindowChanged -= OnWindowChanged;
+                        _systemInfoService.InformationRefreshed -= OnSystemInformationRefreshed;
 
                         // Stop and dispose services
                         _performanceService?.Dispose();
@@ -649,11 +737,11 @@ namespace InfoPanel.FPS
                         _cancellationTokenSource?.Dispose();
                         _transitionGate.Dispose();
 
-                        Console.WriteLine("FpsPlugin disposed successfully");
+                        Log.Info("FpsPlugin disposed");
                     }
                     catch (Exception ex)
                     {
-                        Console.WriteLine($"Error during plugin disposal: {ex}");
+                        Log.Warning($"Plugin disposal failed: {ex.Message}");
                     }
                 }
 

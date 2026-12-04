@@ -1,5 +1,29 @@
 # CHANGELOG
 
+> **InfoPanel compatibility:** 2.0.x requires **InfoPanel 2.0 or newer** (net10.0 plugin SDK). **1.5.0** is the last release for **InfoPanel 1.x**; 2.0.0 cannot load in a 1.x engine.
+
+## v2.0.0 (Unreleased)
+
+- **Compatibility**
+  - **Requires InfoPanel 2.0 or newer.** The plugin targets `net10.0-windows` and the 2.0 `InfoPanel.Plugins` SDK, so InfoPanel 1.x cannot load it. InfoPanel 1.x users stay on 1.5.0.
+  - Verified against the InfoPanel `2.0.x` branch at `2.0.0-beta.2` with its plugin loader and simulator.
+
+- **InfoPanel 2.0**
+  - Targets `net10.0-windows` against the 2.0 `InfoPanel.Plugins` SDK (net10.0). InfoPanel 2.0 runs plugins in a host process with no UI thread; the plugin loads and runs there unchanged.
+  - `PluginInfo.ini` declares `Platforms=windows` and its `Access` lines, so the engine runs the package only on Windows and shows what it reads.
+  - Fullscreen changes are now detected by a dedicated WinEvent hook thread that pumps messages. The 2.0 host has no UI message loop, so the old in-thread hook never fired and detection fell back to the one-second poll.
+  - Diagnostics use `PluginLog`: lifecycle and warning lines reach the package log (`logs/plugins/InfoPanel.FPS-*.log`) at the engine's log level, and the per-second cast is `Debug`. Standard output, which the host discards, is no longer used. The optional `InfoPanel.FPS-debug.log` remains.
+  - Removed the obsolete `ConfigFilePath` override.
+
+- **2.0 plugin API**
+  - Settings page (`IPluginConfigurable`) for every option, with persistence. A settings change is applied live and mirrored into `InfoPanel.FPS.dll.ini`, so the page and the file never disagree. `AdvancedMode` and `EnableFrameTypeProvider` still apply at the next start.
+  - Actions (`[PluginAction]`, `IPluginActionStates`): *Reload configuration*, *Reset session statistics* (disabled while nothing is captured) and *Open plugin folder*. Resetting statistics keeps the captured process and its frame count.
+  - `PluginImage` *Frame Time Graph*: a 480×160 PNG of the last 120 one-second frame-time samples, rendered without a drawing dependency and sent only when the bytes change.
+  - `PluginTable` *Frame History*: the last 60 one-second samples with time, FPS, frame time and 1% low.
+  - Numbers the plugin can't read are `NaN`, so InfoPanel 2.0 shows `-` instead of a fake `0`: the whole session while idle, and GPU telemetry when the provider returned no snapshot.
+  - The WMI GPU lookup runs once in the background and is skipped once PresentMon names the adapter, so start-up no longer blocks on WMI.
+- Version bumped to 2.0.0 across the plugin metadata, README and source header.
+
 ## v1.5.0 (December 3, 2026)
 
 - **Standalone in-process capture**

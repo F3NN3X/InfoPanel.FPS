@@ -2,8 +2,19 @@
 
 A standalone plugin for the InfoPanel app that displays real-time frame and hardware metrics for fullscreen applications.
 
-**Version:** 1.5.0  
+**Version:** 2.0.0  
 **Author:** F3NN3X
+
+## InfoPanel compatibility
+
+| Plugin version | InfoPanel version | Notes |
+|---|---|---|
+| **2.0.x** | **2.0 and newer** | Built for the InfoPanel 2.0 plugin SDK on .NET 10. Runs in InfoPanel's plugin host process and uses the 2.0 settings page, actions, image and table APIs. |
+| **1.5.0** | **1.x (before 2.0)** | The last release for InfoPanel 1.x. Keep using it on a 1.x engine. |
+
+InfoPanel 2.0 can load 1.x plugins through its compatibility layer, but it cannot be the other way round: **2.0.0 targets `net10.0-windows` and the 2.0 `InfoPanel.Plugins` SDK, so InfoPanel 1.x cannot load it.** The version split is intentional — use 1.5.0 with InfoPanel 1.x and 2.0.0 with InfoPanel 2.0+.
+
+InfoPanel 2.0 is still in development; 2.0.0 is tested against `2.0.x` at `2.0.0-beta.2` with the 2.0 plugin loader and simulator.
 
 ## Overview
 
@@ -65,18 +76,29 @@ All telemetry is capability-gated per vendor provider (NVAPI/NVML/ADL/IGCL/WMI);
 
 ### Advanced mode
 
-`AdvancedMode=false` (default) exposes the standard 72-sensor set. `AdvancedMode=true` adds 14 conditional sensors and enables the matching PresentMon providers: instrumented timings, PSO compiles, input latency, video engine timing and the animation clock. The advanced values depend entirely on the title/driver; see [Why some values are zero](#why-some-values-are-zero). Changing the setting requires an InfoPanel restart.
+`AdvancedMode=false` (default) exposes the standard 72-sensor set plus the 2.0-only graph and history table. `AdvancedMode=true` adds 14 conditional sensors and enables the matching PresentMon providers: instrumented timings, PSO compiles, input latency, video engine timing and the animation clock. The advanced values depend entirely on the title/driver; see [Why some values are zero](#why-some-values-are-zero). Changing the setting requires an InfoPanel restart.
 
 ### Logging
 
 * Optional per-frame CSV with every frame metric plus the current GPU telemetry snapshot.
-* Optional debug log with tracking decisions, native start results, provider mode and poll counts.
+* Optional debug log (`InfoPanel.FPS-debug.log`, next to the plugin DLL) with tracking decisions, native start results, provider mode and poll counts.
+* Lifecycle and warning lines go through the InfoPanel plugin log (`PluginLog`), so they appear in the engine's `logs/plugins/InfoPanel.FPS-*.log` at the engine's log level. Per-second polling detail is logged at `Debug` and stays hidden unless the engine logs at `Debug`.
+
+### InfoPanel 2.0 additions
+
+These use the 2.0 plugin API and are not available in 1.x:
+
+* **Settings page** (`IPluginConfigurable`): every option in [All settings](#all-settings), with automatic persistence. Changes are mirrored to the ini.
+* **Actions** (`[PluginAction]`): *Reload configuration*, *Reset session statistics* and *Open plugin folder*, with an action state that disables the reset while nothing is captured.
+* **Frame Time Graph** (`PluginImage`): a 480×160 PNG of the last two minutes of frame times, updated once a second. The host sends it only when its bytes change.
+* **Frame History** (`PluginTable`): the last 60 one-second samples (time, FPS, frame time, 1% low), newest last.
+* **Unavailable numbers**: a sensor with no reading is set to `NaN` and shown as `-` instead of a misleading `0`. This covers the whole session while nothing is captured and GPU telemetry when the provider has no snapshot.
+* **Non-blocking adapter lookup**: the WMI GPU query runs once in the background and is skipped entirely once PresentMon reports the adapter name, so plugin start-up never waits on WMI.
 
 ## Requirements
 
-* InfoPanel (latest version recommended)
+* **InfoPanel 2.0 or newer** (the plugin targets the 2.0 plugin SDK on .NET 10). On InfoPanel 1.x, use plugin 1.5.0 instead — see [InfoPanel compatibility](#infopanel-compatibility).
 * Windows 10/11 x64
-* .NET 8 runtime
 * InfoPanel should run elevated, or the user must be in the **Performance Log Users** group, so ETW sessions can be created
 
 ### Build requirements (native provider)
@@ -89,15 +111,19 @@ The native DLL links the static C runtime (`/MT`), so end users do not need a Vi
 
 ## Installation
 
-1. Download the latest release from GitHub.
-2. Import the ZIP into InfoPanel via **Import Plugin Archive**.
-3. The plugin starts its ETW session and begins monitoring fullscreen applications.
+1. Download the latest 2.0.x release from GitHub. If you are on InfoPanel 1.x, download **1.5.0** instead.
+2. Copy the `InfoPanel.FPS` folder into the engine's plugins folder (on Windows `%LOCALAPPDATA%\InfoPanel\v2\plugins\`), or import the ZIP into InfoPanel if it is offered.
+3. Restart InfoPanel. The plugin starts its ETW session and begins monitoring fullscreen applications.
+
+In InfoPanel 2.0 every plugin runs in its own host process (`InfoPanel --plugin-host`) with no UI thread. The plugin detects fullscreen changes on its own WinEvent hook thread, and its diagnostics go to the package log (`%LOCALAPPDATA%\InfoPanel\v2\logs\plugins\InfoPanel.FPS-*.log`).
 
 The plugin folder keeps its root minimal: `InfoPanel.FPS.dll`, `PluginInfo.ini` and `InfoPanel.FPS.dll.ini`. All managed dependencies, the native `infopanel-presentmon.dll` and the PresentMon license live in `lib\`.
 
 The plugin works with InfoPanel's stock plugin loader. The main assembly does not expose third-party types in its metadata, so the host can enumerate its types normally; a module initializer then resolves the managed and native dependencies from `lib\` at runtime.
 
 ## Configuration
+
+In InfoPanel 2.0 the same options appear on the plugin's settings page. A change there is applied live and written back to `InfoPanel.FPS.dll.ini`, so the settings page and the file always agree. `AdvancedMode` and `EnableFrameTypeProvider` are read when the plugin starts, so they take effect after an InfoPanel restart.
 
 `InfoPanel.FPS.dll.ini` sits next to the plugin DLL and is reloaded automatically when the file is saved. The INI reader is intentionally simple:
 
@@ -239,12 +265,14 @@ The `FPS` container registers **72 sensors** in the standard set, or **86** with
 | `windowtitle` | text | Fullscreen window detection |
 | `resolution` | text | Primary display |
 | `refreshrate` | Hz | Primary display |
-| `gpu-name` | text | WMI / PresentData |
+| `gpu-name` | text | PresentData / WMI (background) |
 | `status` | text | Capture state |
+| `frametime-graph` | image | PNG of the last 120 one-second frame-time samples (2.0 only) |
+| `frame-history` | table | Last 60 one-second samples (2.0 only) |
 
 ### Why some values are zero
 
-Numeric sensors report `0` when PresentMon or the driver does not supply the metric. This is expected for the following groups:
+A sensor shows `-` when the plugin has no number at all: nothing is being captured, or the GPU telemetry provider returned no snapshot (for example before the first frame). A sensor shows `0` when PresentMon or the driver supplies a real zero. Steady-state zeros are expected for the following groups:
 
 | Group | Why it is zero | How to get it |
 |---|---|---|
@@ -268,7 +296,7 @@ dotnet build InfoPanel.FPS/InfoPanel.FPS.csproj -c Release
 
 `build-native.ps1` downloads the pinned PresentMon 2.6.0 source, bootstraps the pinned vcpkg baseline, builds `native/PresentMonData`, and writes `native/bin/Release/infopanel-presentmon.dll`. The plugin project copies that DLL into `lib\` when present. If it is absent, the plugin still builds and uses the managed ETW fallback.
 
-The build writes the plugin folder to `InfoPanel.FPS\bin\Release\net8.0-windows\InfoPanel.FPS-v<version>\InfoPanel.FPS\` and creates `InfoPanel.FPS-v<version>.zip` in `InfoPanel.FPS\bin\Release\net8.0-windows\`. The post-build step moves every dependency into `lib\`, leaving only `InfoPanel.FPS.dll`, `PluginInfo.ini` and `InfoPanel.FPS.dll.ini` at the plugin root.
+The build writes the plugin folder to `InfoPanel.FPS\bin\Release\net10.0-windows\InfoPanel.FPS-v<version>\InfoPanel.FPS\` and creates `InfoPanel.FPS-v<version>.zip` in `InfoPanel.FPS\bin\Release\net10.0-windows\`. The post-build step moves every dependency into `lib\`, leaving only `InfoPanel.FPS.dll`, `PluginInfo.ini` and `InfoPanel.FPS.dll.ini` at the plugin root.
 
 ## Releasing
 

@@ -100,7 +100,7 @@ namespace InfoPanel.FPS.Services
                 _native = new PresentMonDataNative(_dllPath);
                 _native.SetFrameTypeEnabled(EnableFrameTypeProvider);
                 _native.SetAdvancedMode(AdvancedMode);
-                Console.WriteLine($"NativePresentMonMetricsService: frame-type provider {(EnableFrameTypeProvider ? "enabled" : "disabled")}, advanced mode {(AdvancedMode ? "enabled" : "disabled")}");
+                Log.Info($"NativePresentMonMetricsService: frame-type provider {(EnableFrameTypeProvider ? "enabled" : "disabled")}, advanced mode {(AdvancedMode ? "enabled" : "disabled")}");
                 PluginDebugLog.Write($"Native init: dll={_dllPath}, frameType={EnableFrameTypeProvider}, advanced={AdvancedMode}");
                 var rc = _native.Initialize(SessionName);
                 PluginDebugLog.Write($"Native init result: rc={rc}, error='{_native.LastError()}', status={_status}");
@@ -109,19 +109,19 @@ namespace InfoPanel.FPS.Services
                     _status = $"PresentMon data init failed ({rc}): {_native.LastError()}";
                     _native.Dispose();
                     _native = null;
-                    Console.WriteLine($"NativePresentMonMetricsService: {_status}");
+                    Log.Warning($"NativePresentMonMetricsService: {_status}");
                     return;
                 }
 
                 _initialized = true;
                 _status = "Running (PresentData)";
-                Console.WriteLine($"NativePresentMonMetricsService: {_status}");
+                Log.Info($"NativePresentMonMetricsService: {_status}");
             }
             catch (Exception ex)
             {
                 _status = $"PresentMon data unavailable: {ex.Message}";
                 _native = null;
-                Console.WriteLine($"NativePresentMonMetricsService: {_status}");
+                Log.Warning($"NativePresentMonMetricsService: {_status}");
             }
         }
 
@@ -129,7 +129,7 @@ namespace InfoPanel.FPS.Services
         {
             if (!IsAvailable)
             {
-                Console.WriteLine($"NativePresentMonMetricsService: cannot monitor PID {processId}: {_status}");
+                Log.Warning($"NativePresentMonMetricsService: cannot monitor PID {processId}: {_status}");
                 return;
             }
 
@@ -154,7 +154,7 @@ namespace InfoPanel.FPS.Services
                 {
                     _status = $"PresentMon start tracking failed ({rc}): {native.LastError()}";
                 }
-                Console.WriteLine($"NativePresentMonMetricsService: {_status}");
+                Log.Warning($"NativePresentMonMetricsService: {_status}");
                 return;
             }
 
@@ -169,7 +169,7 @@ namespace InfoPanel.FPS.Services
                 _status = "Capturing (PresentData)";
             }
 
-            Console.WriteLine($"NativePresentMonMetricsService: monitoring PID {processId}");
+            Log.Info($"NativePresentMonMetricsService: monitoring PID {processId}");
             PluginDebugLog.Write($"Native monitoring: pid={processId}, providers={native.ProviderMode()}, status={_status}");
             ConfigureCsvLog();
             await Task.CompletedTask;
@@ -197,7 +197,7 @@ namespace InfoPanel.FPS.Services
             if (task != null)
             {
                 try { task.Wait(2000); }
-                catch (Exception ex) { Console.WriteLine($"NativePresentMonMetricsService: poll stop: {ex.Message}"); }
+                catch (Exception ex) { Log.Warning($"NativePresentMonMetricsService: poll stop: {ex.Message}"); }
             }
 
             cts?.Dispose();
@@ -229,6 +229,26 @@ namespace InfoPanel.FPS.Services
             }
         }
 
+        public void ResetStatistics()
+        {
+            lock (_gate)
+            {
+                // Keep _totalFramesReceived: it gates the no-frames handover, not the statistics.
+                _sessionFpsSum = 0;
+                _sessionFpsCount = 0;
+                _sessionFpsMin = 0;
+                _sessionFpsMax = 0;
+                _aggregator.Reset();
+            }
+
+            Log.Info("Session statistics reset");
+        }
+
+        public void RefreshConfiguration()
+        {
+            ConfigureCsvLog();
+        }
+
         private async Task PollLoopAsync(CancellationToken cancellationToken)
         {
             long lastPublish = Environment.TickCount64;
@@ -257,7 +277,7 @@ namespace InfoPanel.FPS.Services
                             if (_nvml != null)
                             {
                                 PluginDebugLog.Write("NVML supplement: available");
-                                Console.WriteLine("NativePresentMonMetricsService: NVML telemetry supplement active");
+                                Log.Info("NativePresentMonMetricsService: NVML telemetry supplement active");
                             }
                             else if (!_nvmlUnavailableLogged)
                             {
@@ -308,7 +328,7 @@ namespace InfoPanel.FPS.Services
                 }
                 catch (Exception ex)
                 {
-                    Console.WriteLine($"NativePresentMonMetricsService: poll error: {ex.Message}");
+                    Log.Warning($"NativePresentMonMetricsService: poll error: {ex.Message}");
                     await Task.Delay(500, cancellationToken).ConfigureAwait(false);
                 }
             }
@@ -378,6 +398,7 @@ namespace InfoPanel.FPS.Services
                 PsoCompileBusyPercent = (float)snapshot.PsoCompileBusyPercent,
                 DroppedFramesPercent = (float)snapshot.DroppedFramesPercent,
                 PresentFlags = $"0x{snapshot.PresentFlags:X8}",
+                GpuTelemetryAvailable = _telemetry.gpu_available != 0,
                 GpuPowerWatts = (float)_telemetry.gpu_power_w,
                 GpuTemperatureCelsius = (float)_telemetry.gpu_temperature_c,
                 GpuClockMhz = (float)_telemetry.gpu_clock_mhz,
@@ -428,7 +449,7 @@ namespace InfoPanel.FPS.Services
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"NativePresentMonMetricsService: metrics handler failed: {ex.Message}");
+                Log.Warning($"NativePresentMonMetricsService: metrics handler failed: {ex.Message}");
             }
         }
 
@@ -533,7 +554,7 @@ namespace InfoPanel.FPS.Services
             if (_native != null)
             {
                 try { _native.Shutdown(); }
-                catch (Exception ex) { Console.WriteLine($"NativePresentMonMetricsService: shutdown: {ex.Message}"); }
+                catch (Exception ex) { Log.Warning($"NativePresentMonMetricsService: shutdown: {ex.Message}"); }
 
                 _native.Dispose();
                 _native = null;

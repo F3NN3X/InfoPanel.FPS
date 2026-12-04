@@ -103,7 +103,7 @@ namespace InfoPanel.FPS.Etw
                     (_session as TraceEventSession)?.Dispose();
                     _session = null;
                     _status = $"ETW unavailable: {ex.Message}";
-                    Console.WriteLine($"EtwSessionHost: {_status}");
+                    Log.Debug($"EtwSessionHost: {_status}");
                 }
             }
         }
@@ -251,7 +251,7 @@ namespace InfoPanel.FPS.Etw
             catch (Exception ex)
             {
                 _status = $"ETW provider enable failed: {ex.Message}";
-                Console.WriteLine($"EtwSessionHost: {_status}");
+                Log.Debug($"EtwSessionHost: {_status}");
             }
         }
 
@@ -261,10 +261,10 @@ namespace InfoPanel.FPS.Etw
                 return;
 
             try { session.DisableProvider(EtwProviders.DxgKrnl); }
-            catch (Exception ex) { Console.WriteLine($"EtwSessionHost: disable DxgKrnl: {ex.Message}"); }
+            catch (Exception ex) { Log.Warning($"EtwSessionHost: disable DxgKrnl: {ex.Message}"); }
 
             try { session.DisableProvider(EtwProviders.D3D9); }
-            catch (Exception ex) { Console.WriteLine($"EtwSessionHost: disable D3D9: {ex.Message}"); }
+            catch (Exception ex) { Log.Warning($"EtwSessionHost: disable D3D9: {ex.Message}"); }
 
             _providersEnabled = false;
         }
@@ -281,7 +281,7 @@ namespace InfoPanel.FPS.Etw
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"EtwSessionHost: stale session cleanup skipped: {ex.Message}");
+                Log.Warning($"EtwSessionHost: stale session cleanup skipped: {ex.Message}");
             }
         }
 
@@ -335,13 +335,13 @@ namespace InfoPanel.FPS.Etw
                 return;
 
             try { session.Source.StopProcessing(); }
-            catch (Exception ex) { Console.WriteLine($"EtwSessionHost: StopProcessing: {ex.Message}"); }
+            catch (Exception ex) { Log.Warning($"EtwSessionHost: StopProcessing: {ex.Message}"); }
 
             try { processingTask?.Wait(2000); }
-            catch (Exception ex) { Console.WriteLine($"EtwSessionHost: processing task: {ex.Message}"); }
+            catch (Exception ex) { Log.Warning($"EtwSessionHost: processing task: {ex.Message}"); }
 
             try { session.Dispose(); }
-            catch (Exception ex) { Console.WriteLine($"EtwSessionHost: session dispose: {ex.Message}"); }
+            catch (Exception ex) { Log.Warning($"EtwSessionHost: session dispose: {ex.Message}"); }
         }
     }
 }

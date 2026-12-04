@@ -181,7 +181,7 @@ namespace InfoPanel.FPS.Services
                     {
                         _reportedFailure = true;
                         PluginDebugLog.Write($"CSV log open failed: {ex.Message}");
-                        Console.WriteLine($"FrameCsvLogger: cannot open '{path}': {ex.Message}");
+                        Log.Warning($"FrameCsvLogger: cannot open '{path}': {ex.Message}");
                     }
                 }
             }
@@ -215,7 +215,7 @@ namespace InfoPanel.FPS.Services
                     {
                         _reportedFailure = true;
                         PluginDebugLog.Write($"CSV log write failed: {ex.Message}");
-                        Console.WriteLine($"FrameCsvLogger: write failed: {ex.Message}");
+                        Log.Warning($"FrameCsvLogger: write failed: {ex.Message}");
                     }
 
                     CloseWriter();

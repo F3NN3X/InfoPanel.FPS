@@ -98,7 +98,7 @@ jobs:
       env:
         VERSION: ${{ steps.get_version.outputs.VERSION }}
       run: |
-        $output = "InfoPanel.FPS\bin\Release\net8.0-windows\InfoPanel.FPS-v$env:VERSION\InfoPanel.FPS"
+        $output = "InfoPanel.FPS\bin\Release\net10.0-windows\InfoPanel.FPS-v$env:VERSION\InfoPanel.FPS"
         $required = @(
             "InfoPanel.FPS.dll",
             "InfoPanel.FPS.dll.ini",
@@ -120,7 +120,7 @@ jobs:
         VERSION: ${{ steps.get_version.outputs.VERSION }}
       run: |
         $version = $env:VERSION
-        $projectZip = "InfoPanel.FPS\bin\Release\net8.0-windows\InfoPanel.FPS-v$version.zip"
+        $projectZip = "InfoPanel.FPS\bin\Release\net10.0-windows\InfoPanel.FPS-v$version.zip"
         $zipName = "InfoPanel.FPS-v$version.zip"
         if (-not (Test-Path $projectZip)) {
             Write-Error "Project ZIP not found at $projectZip"

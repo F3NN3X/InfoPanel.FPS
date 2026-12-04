@@ -33,10 +33,57 @@ namespace InfoPanel.FPS.Configuration
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"IniFile: failed to read {path}: {ex.Message}");
+                Log.Warning($"IniFile: failed to read {path}: {ex.Message}");
             }
 
             return values;
+        }
+
+        /// <summary>
+        /// Sets one key in place, keeping the file's comments and layout. A key that isn't
+        /// there is appended at the end.
+        /// </summary>
+        public static bool WriteValue(string? path, string key, string value)
+        {
+            if (string.IsNullOrWhiteSpace(path))
+                return false;
+
+            try
+            {
+                var lines = File.Exists(path)
+                    ? new List<string>(File.ReadAllLines(path))
+                    : new List<string>();
+
+                bool replaced = false;
+                for (int i = 0; i < lines.Count; i++)
+                {
+                    string line = lines[i].Trim();
+                    if (line.Length == 0 || line[0] == '#' || line[0] == ';' || line[0] == '[')
+                        continue;
+
+                    int separator = line.IndexOf('=');
+                    if (separator <= 0)
+                        continue;
+
+                    if (!string.Equals(line[..separator].Trim(), key, StringComparison.OrdinalIgnoreCase))
+                        continue;
+
+                    lines[i] = $"{key}={value}";
+                    replaced = true;
+                    break;
+                }
+
+                if (!replaced)
+                    lines.Add($"{key}={value}");
+
+                File.WriteAllLines(path, lines);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                Log.Warning($"IniFile: failed to write {key} to {path}: {ex.Message}");
+                return false;
+            }
         }
     }
 }

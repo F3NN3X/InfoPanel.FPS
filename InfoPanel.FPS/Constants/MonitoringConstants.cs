@@ -92,6 +92,10 @@ namespace InfoPanel.FPS.Constants
         public const string GpuMemoryUsedSensorId = "gpu memory used";
         public const string StatusSensorId = "status";
 
+        public const string FrameTimeGraphSensorId = "frametime-graph";
+
+        public const string FrameHistoryTableId = "frame-history";
+
         public const string ApplicationFpsSensorId = "app fps";
         public const string DisplayedFrameTimeSensorId = "displayed frame time";
         public const string CpuTimeSensorId = "cpu time";
@@ -179,6 +183,10 @@ namespace InfoPanel.FPS.Constants
         public const string GpuClockSensorDisplayName = "GPU Clock";
         public const string GpuMemoryUsedSensorDisplayName = "GPU Memory Used";
         public const string StatusSensorDisplayName = "PresentMon Status";
+
+        public const string FrameTimeGraphSensorDisplayName = "Frame Time Graph";
+
+        public const string FrameHistoryTableDisplayName = "Frame History (last 60 s)";
 
         public const string ApplicationFpsSensorDisplayName = "Application FPS";
         public const string DisplayedFrameTimeSensorDisplayName = "Displayed Frame Time";

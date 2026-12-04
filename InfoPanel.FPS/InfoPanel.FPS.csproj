@@ -1,11 +1,13 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net8.0-windows</TargetFramework>
+    <TargetFramework>net10.0-windows</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <LangVersion>latest</LangVersion>
     <Platforms>x64</Platforms>
+    <!-- The module initializer that registers the lib\ resolver is intentional (CA2255). -->
+    <NoWarn>$(NoWarn);CA2255</NoWarn>
     <!-- Ensure all referenced assemblies are copied to the output directory -->
     <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
     <!-- The host loader probes lib\; no deps.json is needed. -->
@@ -15,9 +17,9 @@
     <!-- Limit satellite resources to English only -->
     <SatelliteResourceLanguages>en-US</SatelliteResourceLanguages>
     <!-- Define the plugin version -->
-    <Version>1.5.0</Version>
+    <Version>2.0.0</Version>
     <!-- Customize output path for Release builds -->
-    <OutputPath Condition="'$(Configuration)' == 'Release'">bin\Release\net8.0-windows\InfoPanel.FPS-v$(Version)\InfoPanel.FPS</OutputPath>
+    <OutputPath Condition="'$(Configuration)' == 'Release'">bin\Release\net10.0-windows\InfoPanel.FPS-v$(Version)\InfoPanel.FPS</OutputPath>
     <!-- Prevent appending TargetFramework to OutputPath -->
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <!-- Prevent creation of subdirectories in the output -->
@@ -52,7 +54,7 @@
     <!-- Clean up unnecessary directories and files -->
     <ItemGroup>
       <DirectoriesToDelete Include="$(OutputPath)runtimes" />
-      <DirectoriesToDelete Include="$(OutputPath)net8.0-windows" />
+      <DirectoriesToDelete Include="$(OutputPath)net10.0-windows" />
       <DirectoriesToDelete Include="$(OutputPath)amd64" />
       <DirectoriesToDelete Include="$(OutputPath)arm64" />
       <DirectoriesToDelete Include="$(OutputPath)x86" />
@@ -86,7 +88,8 @@
     
     <!-- Copy plugin files to temp directory -->
     <ItemGroup>
-      <PluginFiles Include="$(OutputPath)**\*.*" />
+      <!-- Never ship diagnostics written into the output folder by a local test run. -->
+      <PluginFiles Include="$(OutputPath)**\*.*" Exclude="$(OutputPath)*.log;$(OutputPath)*.csv;$(OutputPath)**\*.log;$(OutputPath)**\*.csv" />
     </ItemGroup>
     
     <Copy SourceFiles="@(PluginFiles)" 

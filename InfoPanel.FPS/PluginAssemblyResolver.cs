@@ -23,7 +23,7 @@ namespace InfoPanel.FPS
 
             AppDomain.CurrentDomain.AssemblyResolve += OnAssemblyResolve;
             AssemblyLoadContext.Default.Resolving += OnDefaultResolving;
-            Console.WriteLine($"PluginAssemblyResolver: probing {LibDirectory}");
+            Log.Debug($"PluginAssemblyResolver: probing {LibDirectory}");
         }
 
         private static Assembly? OnAssemblyResolve(object? sender, ResolveEventArgs args)
@@ -57,12 +57,12 @@ namespace InfoPanel.FPS
                 if (!File.Exists(path))
                     return null;
 
-                Console.WriteLine($"PluginAssemblyResolver: loading {simpleName} from {path}");
+                Log.Debug($"PluginAssemblyResolver: loading {simpleName} from {path}");
                 return context.LoadFromAssemblyPath(path);
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"PluginAssemblyResolver: failed to load {assemblyName}: {ex.Message}");
+                Log.Warning($"PluginAssemblyResolver: failed to load {assemblyName}: {ex.Message}");
                 return null;
             }
         }

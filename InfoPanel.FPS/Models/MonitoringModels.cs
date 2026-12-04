@@ -131,6 +131,12 @@ namespace InfoPanel.FPS.Models
         public float GpuMemoryUsedMb { get; set; }
 
         /// <summary>
+        /// True when the GPU telemetry provider returned values for this snapshot. When false,
+        /// the telemetry numbers are reported as unavailable (NaN) instead of 0.
+        /// </summary>
+        public bool GpuTelemetryAvailable { get; set; }
+
+        /// <summary>
         /// GPU name reported by PresentMon introspection.
         /// </summary>
         public string GpuName { get; set; } = string.Empty;

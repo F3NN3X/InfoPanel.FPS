@@ -52,6 +52,17 @@ namespace InfoPanel.FPS.Interfaces
         /// </summary>
         /// <returns>Current performance metrics or null if not monitoring.</returns>
         PerformanceMetrics? GetCurrentMetrics();
+
+        /// <summary>
+        /// Clears the session statistics (average/min/max FPS and the low percentile buffer)
+        /// without stopping capture.
+        /// </summary>
+        void ResetStatistics();
+
+        /// <summary>
+        /// Re-applies options that can change while running (currently the CSV log settings).
+        /// </summary>
+        void RefreshConfiguration();
     }
 
     /// <summary>
@@ -104,6 +115,16 @@ namespace InfoPanel.FPS.Interfaces
         /// </summary>
         /// <returns>GPU name or default value if not found.</returns>
         string GetGpuName();
+
+        /// <summary>
+        /// Uses the adapter name PresentMon reports for the captured process, instead of WMI.
+        /// </summary>
+        void SetGpuNameOverride(string? gpuName);
+
+        /// <summary>
+        /// Raised when the background GPU lookup discovers the adapter name.
+        /// </summary>
+        event Action<SystemInformation>? InformationRefreshed;
     }
 
     /// <summary>

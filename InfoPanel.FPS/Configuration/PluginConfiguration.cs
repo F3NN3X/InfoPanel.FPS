@@ -58,6 +58,63 @@ namespace InfoPanel.FPS.Configuration
             NoCaptureText = noCaptureText;
         }
 
+        /// <summary>
+        /// Returns a copy with one option replaced. <paramref name="key"/> is the INI key, and
+        /// an unknown key leaves the configuration unchanged. Used by the InfoPanel settings UI.
+        /// </summary>
+        public PluginConfiguration With(string key, string? value)
+        {
+            switch (key.ToLowerInvariant())
+            {
+                case "excludedprocesses":
+                    return Copy(excludedProcesses: ParseExcludedProcesses(value));
+                case "onlyfullscreen":
+                    return Copy(onlyFullscreen: ParseBool(value, OnlyFullscreen));
+                case "keepcapturinginbackground":
+                    return Copy(keepCapturingInBackground: ParseBool(value, KeepCapturingInBackground));
+                case "keeptrackedappwhilerunning":
+                    return Copy(keepTrackedAppWhileRunning: ParseBool(value, KeepTrackedAppWhileRunning));
+                case "enableframetypeprovider":
+                    return Copy(enableFrameTypeProvider: ParseBool(value, EnableFrameTypeProvider));
+                case "advancedmode":
+                    return Copy(advancedMode: ParseBool(value, AdvancedMode));
+                case "enablecsvlog":
+                    return Copy(enableCsvLog: ParseBool(value, EnableCsvLog));
+                case "csvlogpath":
+                    string path = value?.Trim() ?? string.Empty;
+                    return Copy(csvLogPath: path.Length == 0 ? DefaultCsvLogPath : path);
+                case "debuglog":
+                    return Copy(debugLog: ParseBool(value, DebugLog));
+                case "nocapturetext":
+                    return Copy(noCaptureText: value is null ? DefaultNoCaptureText : value);
+                default:
+                    return this;
+            }
+        }
+
+        private PluginConfiguration Copy(
+            IReadOnlySet<string>? excludedProcesses = null,
+            bool? onlyFullscreen = null,
+            bool? keepCapturingInBackground = null,
+            bool? keepTrackedAppWhileRunning = null,
+            bool? enableFrameTypeProvider = null,
+            bool? advancedMode = null,
+            bool? enableCsvLog = null,
+            string? csvLogPath = null,
+            bool? debugLog = null,
+            string? noCaptureText = null)
+            => new(
+                new HashSet<string>(excludedProcesses ?? ExcludedProcesses, StringComparer.OrdinalIgnoreCase),
+                onlyFullscreen ?? OnlyFullscreen,
+                keepCapturingInBackground ?? KeepCapturingInBackground,
+                keepTrackedAppWhileRunning ?? KeepTrackedAppWhileRunning,
+                enableFrameTypeProvider ?? EnableFrameTypeProvider,
+                advancedMode ?? AdvancedMode,
+                enableCsvLog ?? EnableCsvLog,
+                csvLogPath ?? CsvLogPath,
+                debugLog ?? DebugLog,
+                noCaptureText ?? NoCaptureText);
+
         public bool IsProcessExcluded(string? processName)
         {
             if (string.IsNullOrWhiteSpace(processName))
@@ -78,25 +135,11 @@ namespace InfoPanel.FPS.Configuration
             var values = IniFile.Read(path);
             string? Get(string key) => values.TryGetValue(key, out string? value) ? value : null;
 
-            var excluded = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             string? excludedValue = Get("ExcludedProcesses");
-            if (excludedValue == null)
-            {
+            var excluded = excludedValue == null
                 // Preserve the safe defaults when an older config has no key yet.
-                foreach (string name in DefaultExcludedProcesses)
-                    excluded.Add(name);
-            }
-            else
-            {
-                foreach (string part in excludedValue.Split(
-                    new[] { ',', ';', '|' },
-                    StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-                {
-                    string normalized = NormalizeProcessName(part);
-                    if (normalized.Length > 0)
-                        excluded.Add(normalized);
-                }
-            }
+                ? new HashSet<string>(DefaultExcludedProcesses, StringComparer.OrdinalIgnoreCase)
+                : ParseExcludedProcesses(excludedValue)!;
 
             bool onlyFullscreen = ParseBool(Get("OnlyFullscreen"), true);
             bool keepCapturingInBackground = ParseBool(Get("KeepCapturingInBackground"), true);
@@ -178,6 +221,24 @@ namespace InfoPanel.FPS.Configuration
                 .Replace("\\?", ".") + "$";
 
             return Regex.IsMatch(name, regex, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        }
+
+        private static HashSet<string> ParseExcludedProcesses(string? value)
+        {
+            var excluded = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            if (value == null)
+                return excluded;
+
+            foreach (string part in value.Split(
+                new[] { ',', ';', '|' },
+                StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            {
+                string normalized = NormalizeProcessName(part);
+                if (normalized.Length > 0)
+                    excluded.Add(normalized);
+            }
+
+            return excluded;
         }
 
         private static bool ParseBool(string? value, bool defaultValue)

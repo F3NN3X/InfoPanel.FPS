@@ -41,14 +41,14 @@ namespace InfoPanel.FPS.Services
             if (_native.IsAvailable)
             {
                 _active = _native;
-                Console.WriteLine($"HybridPerformanceMonitoringService: using native PresentData ({_native.Status})");
+                Log.Info($"HybridPerformanceMonitoringService: using native PresentData ({_native.Status})");
                 PluginDebugLog.Write($"Hybrid active: native ({_native.Status})");
                 return;
             }
 
             _managed.Initialize();
             _active = _managed;
-            Console.WriteLine($"HybridPerformanceMonitoringService: native unavailable, using managed ETW ({_managed.Status})");
+            Log.Info($"HybridPerformanceMonitoringService: native unavailable, using managed ETW ({_managed.Status})");
             PluginDebugLog.Write($"Hybrid active: managed ETW ({_managed.Status})");
         }
 
@@ -64,7 +64,7 @@ namespace InfoPanel.FPS.Services
 
             if (_active == _native && !_native.IsMonitoring)
             {
-                Console.WriteLine("HybridPerformanceMonitoringService: native tracking failed, falling back to managed ETW");
+                Log.Warning("HybridPerformanceMonitoringService: native tracking failed, falling back to managed ETW");
                 PluginDebugLog.Write($"Hybrid fallback: native tracking failed for pid={processId}; using managed ETW");
                 _managed.Initialize();
                 _active = _managed;
@@ -75,6 +75,18 @@ namespace InfoPanel.FPS.Services
         public void StopMonitoring() => _active?.StopMonitoring();
 
         public PerformanceMetrics? GetCurrentMetrics() => _active?.GetCurrentMetrics();
+
+        public void ResetStatistics()
+        {
+            _native.ResetStatistics();
+            _managed.ResetStatistics();
+        }
+
+        public void RefreshConfiguration()
+        {
+            _native.RefreshConfiguration();
+            _managed.RefreshConfiguration();
+        }
 
         public void Dispose()
         {

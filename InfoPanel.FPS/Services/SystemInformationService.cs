@@ -9,41 +9,106 @@ namespace InfoPanel.FPS.Services
 {
     /// <summary>
     /// Service responsible for gathering system information including display settings and GPU details.
+    /// The WMI adapter lookup runs once in the background so plugin start-up never waits for it,
+    /// and is skipped entirely once PresentMon has reported the adapter name.
     /// </summary>
     public class SystemInformationService : ISystemInformationService
     {
-        private SystemInformation? _cachedSystemInfo;
-        private DateTime _lastCacheUpdate = DateTime.MinValue;
-        private readonly TimeSpan _cacheValidDuration = TimeSpan.FromMinutes(5); // Cache for 5 minutes
+        private readonly object _gate = new();
+        private string? _gpuNameOverride;
+        private string? _wmiGpuName;
+        private Task? _gpuLookup;
+        private CancellationTokenSource? _gpuLookupCts;
+
+        /// <summary>
+        /// Raised when a name for the adapter becomes known (the background WMI lookup finishes).
+        /// </summary>
+        public event Action<SystemInformation>? InformationRefreshed;
 
         /// <summary>
         /// Gets the current system information including display settings and GPU name.
+        /// Display settings are read every call (two cheap Win32 calls); the GPU name comes
+        /// from PresentMon when it has reported one, else from the WMI lookup.
         /// </summary>
-        /// <returns>Current system information.</returns>
         public SystemInformation GetSystemInformation()
         {
-            // Return cached info if still valid
-            if (_cachedSystemInfo != null && 
-                DateTime.Now - _lastCacheUpdate < _cacheValidDuration)
+            var (resolution, refreshRate) = GetPrimaryMonitorSettings();
+
+            string gpuName;
+            lock (_gate)
             {
-                return _cachedSystemInfo;
+                gpuName = _gpuNameOverride ?? _wmiGpuName ?? "Unknown GPU";
             }
 
-            // Refresh system information
-            var (resolution, refreshRate) = GetPrimaryMonitorSettings();
-            var gpuName = GetGpuName();
+            EnsureGpuNameLookup();
 
-            _cachedSystemInfo = new SystemInformation
+            return new SystemInformation
             {
                 Resolution = resolution,
                 RefreshRate = refreshRate,
-                GpuName = gpuName
+                GpuName = gpuName,
             };
+        }
 
-            _lastCacheUpdate = DateTime.Now;
-            Console.WriteLine($"System info refreshed - Resolution: {resolution}, Refresh: {refreshRate}Hz, GPU: {gpuName}");
+        /// <summary>
+        /// Uses the adapter name PresentMon reads for the captured process. It wins over WMI,
+        /// which can name an idle integrated adapter instead, and cancels a pending lookup.
+        /// </summary>
+        public void SetGpuNameOverride(string? gpuName)
+        {
+            if (string.IsNullOrWhiteSpace(gpuName))
+                return;
 
-            return _cachedSystemInfo;
+            lock (_gate)
+            {
+                if (string.Equals(_gpuNameOverride, gpuName, StringComparison.Ordinal))
+                    return;
+
+                _gpuNameOverride = gpuName;
+                try { _gpuLookupCts?.Cancel(); } catch { }
+            }
+
+            Log.Info($"GPU name from PresentMon: {gpuName}");
+            InformationRefreshed?.Invoke(GetSystemInformation());
+        }
+
+        private void EnsureGpuNameLookup()
+        {
+            lock (_gate)
+            {
+                if (_gpuNameOverride != null || _wmiGpuName != null || _gpuLookup != null)
+                    return;
+
+                _gpuLookupCts = new CancellationTokenSource();
+                var token = _gpuLookupCts.Token;
+                _gpuLookup = Task.Run(() => LookupGpuName(token), token);
+            }
+        }
+
+        private void LookupGpuName(CancellationToken cancellationToken)
+        {
+            try
+            {
+                string? name = QueryGpuName(cancellationToken);
+                if (name == null || cancellationToken.IsCancellationRequested)
+                    return;
+
+                lock (_gate)
+                {
+                    // PresentMon may have named the adapter while WMI was running.
+                    if (_gpuNameOverride != null)
+                        return;
+
+                    _wmiGpuName = name;
+                }
+
+                Log.Info($"GPU detected: {name}");
+                InformationRefreshed?.Invoke(GetSystemInformation());
+            }
+            catch (Exception ex)
+            {
+                Log.Warning($"WMI GPU lookup failed: {ex.Message}");
+            }
         }
 
         /// <summary>
@@ -56,71 +121,72 @@ namespace InfoPanel.FPS.Services
             {
                 DEVMODE devMode = new DEVMODE();
                 devMode.dmSize = (ushort)Marshal.SizeOf<DEVMODE>();
-                
+
                 if (EnumDisplaySettings(null, ENUM_CURRENT_SETTINGS, ref devMode))
                 {
                     string resolution = $"{devMode.dmPelsWidth} x {devMode.dmPelsHeight}";
                     uint refreshRate = (uint)devMode.dmDisplayFrequency;
-                    
-                    Console.WriteLine($"Primary monitor settings - Resolution: {resolution}, Refresh Rate: {refreshRate}Hz");
                     return (resolution, refreshRate);
                 }
-                else
-                {
-                    Console.WriteLine("Failed to get primary monitor settings via EnumDisplaySettings");
-                }
+
+                Log.Debug("Failed to get primary monitor settings via EnumDisplaySettings");
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"Error getting primary monitor settings: {ex}");
+                Log.Warning($"Error getting primary monitor settings: {ex.Message}");
             }
 
-            Console.WriteLine("Using fallback monitor settings");
             return ("0 x 0", 0u);
         }
 
         /// <summary>
-        /// Gets the name of the system's graphics card.
+        /// Queries WMI for the first video controller name. Runs off the update path.
+        /// </summary>
+        private static string? QueryGpuName(CancellationToken cancellationToken)
+        {
+            using var searcher = new ManagementObjectSearcher("SELECT Name FROM Win32_VideoController");
+            using var results = searcher.Get();
+
+            foreach (var obj in results)
+            {
+                using (obj)
+                {
+                    if (cancellationToken.IsCancellationRequested)
+                        return null;
+
+                    var name = obj["Name"]?.ToString();
+                    if (!string.IsNullOrWhiteSpace(name))
+                        return name;
+                }
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// Gets the name of the system's graphics card. Blocks on WMI, so the plugin uses
+        /// <see cref="GetSystemInformation"/> and the refresh event instead.
         /// </summary>
         /// <returns>GPU name or default value if not found.</returns>
         public string GetGpuName()
         {
+            lock (_gate)
+            {
+                if (_gpuNameOverride != null)
+                    return _gpuNameOverride;
+                if (_wmiGpuName != null)
+                    return _wmiGpuName;
+            }
+
             try
             {
-                using var searcher = new ManagementObjectSearcher("SELECT Name FROM Win32_VideoController");
-                using var results = searcher.Get();
-                
-                foreach (var obj in results)
-                {
-                    using (obj)
-                    {
-                        var name = obj["Name"]?.ToString();
-                        if (!string.IsNullOrWhiteSpace(name))
-                        {
-                            Console.WriteLine($"GPU detected: {name}");
-                            return name;
-                        }
-                    }
-                }
-                
-                Console.WriteLine("No GPU found in WMI query results");
+                return QueryGpuName(CancellationToken.None) ?? "Unknown GPU";
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"Error retrieving GPU name via WMI: {ex}");
+                Log.Warning($"Error retrieving GPU name via WMI: {ex.Message}");
+                return "Unknown GPU";
             }
-
-            return "Unknown GPU";
-        }
-
-        /// <summary>
-        /// Invalidates the cached system information, forcing a refresh on next access.
-        /// </summary>
-        public void InvalidateCache()
-        {
-            _cachedSystemInfo = null;
-            _lastCacheUpdate = DateTime.MinValue;
-            Console.WriteLine("System information cache invalidated");
         }
 
         /// <summary>
@@ -135,7 +201,7 @@ namespace InfoPanel.FPS.Services
                 var monitorInfo = new MONITORINFOEX { cbSize = (uint)Marshal.SizeOf<MONITORINFOEX>() };
                 if (!GetMonitorInfo(monitorHandle, ref monitorInfo))
                 {
-                    Console.WriteLine($"Failed to get monitor info for handle {monitorHandle}");
+                    Log.Debug($"Failed to get monitor info for handle {monitorHandle}");
                     return null;
                 }
 
@@ -148,16 +214,14 @@ namespace InfoPanel.FPS.Services
                 {
                     string resolution = $"{devMode.dmPelsWidth} x {devMode.dmPelsHeight}";
                     uint refreshRate = (uint)devMode.dmDisplayFrequency;
-                    
-                    Console.WriteLine($"Monitor {deviceName} settings - Resolution: {resolution}, Refresh: {refreshRate}Hz");
                     return (resolution, refreshRate);
                 }
 
-                Console.WriteLine($"Failed to get display settings for device {deviceName}");
+                Log.Debug($"Failed to get display settings for device {deviceName}");
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"Error getting monitor settings for handle {monitorHandle}: {ex}");
+                Log.Warning($"Error getting monitor settings for handle {monitorHandle}: {ex.Message}");
             }
 
             return null;
@@ -182,12 +246,10 @@ namespace InfoPanel.FPS.Services
                     }
                     return true;
                 }, IntPtr.Zero);
-
-                Console.WriteLine($"Detected {monitors.Count} monitors");
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"Error enumerating monitors: {ex}");
+                Log.Warning($"Error enumerating monitors: {ex.Message}");
             }
 
             return monitors;
